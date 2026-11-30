@@ -597,6 +597,10 @@ window.VHG_CRM = (function () {
       if (hist && !(ex && ex.historia && ex.historia.indexOf(hist) >= 0)) { o.historia = ex && ex.historia ? ex.historia + "\n\n" + hist : hist; resumo.hist++; }
       if (ex) { if (Object.keys(o).some(function (k) { return JSON.stringify(ex[k]) !== JSON.stringify(o[k]); })) { atualiza.push({ p: ex, o: o }); resumo.atualizados++; } }
       else {
+        // Num envio em lote, o Supabase grava null em todo campo que falta em
+        // alguma linha. Por isso toda linha nova leva todos os campos.
+        o = Object.assign({ telefone: null, email: null, origem: null, consultoria: "", pagante: false, contato: true, rv: false, mont: "", seguro: false,
+          plan_tec: false, carteira: false, investors_trust: false, consorcio: false, risco_nota: null, historia: null, pendencias: [] }, o);
         o.nome = d.nome; o.ordem = 0; o.registro = [{ data: hoje(), texto: "Importado da planilha BASE" }];
         if (!o.etapa) o.etapa = "encerrado";
         novos.push(o); resumo.novos++;
