@@ -14,7 +14,7 @@ window.VHG_CURVA = (function () {
   "use strict";
 
   var K = window.VHG_CURVA_CALC;
-  var CHAVE = "vhg-curva-simulacao";
+  var CHAVE = "vhg-curva-simulacao", publico = false;
   var LIBS = {
     jspdf: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
     autotable: "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"
@@ -27,10 +27,10 @@ window.VHG_CURVA = (function () {
   };
 
   function padrao() {
-    return { nome: "", idade: "30", patrimonio: "100.000", aporte: "2.000", reajuste: "", taxa: "6", taxaTipo: "anual", inflacao: "",
-      periodo: "40", periodoTipo: "anos", independencia: "60", renda: "10.000", retirada: "4", cenarios: true, projetos: [] };
+    return { nome: "", idade: "30", patrimonio: "100.000", aporte: "2.000", reajuste: "", taxa: "6", taxaTipo: "anual",
+      periodo: "40", periodoTipo: "anos", independencia: "60", renda: "10.000", modo: "renda", ateIdade: "90", cenarios: true, projetos: [] };
   }
-  var el, estado = carregar() || padrao(), ultimo = null, tabelaAberta = false, GW = 760, GH = 360;
+  var el, estado = padrao(), ultimo = null, tabelaAberta = false, GW = 760, GH = 360;
 
   function carregar() {
     try { var r = JSON.parse(localStorage.getItem(CHAVE) || "null"); if (r && Array.isArray(r.projetos)) return Object.assign(padrao(), r); } catch (e) { }
@@ -83,18 +83,18 @@ window.VHG_CURVA = (function () {
       '<div class="cv">' +
       '<div class="card cv-form">' +
         '<div class="eyebrow">CURVA DE LIBERDADE FINANCEIRA</div>' +
-        '<label class="campo cv-campo"><span>Nome <i>(aparece no PDF)</i></span><input class="input" data-k="nome" data-texto value="' + esc(estado.nome) + '" placeholder="Opcional"></label>' +
+        '<label class="campo cv-campo"><span>' + (publico ? "Seu nome" : "Nome") + ' <i>(opcional, aparece no PDF)</i></span><input class="input" data-k="nome" data-texto value="' + esc(estado.nome) + '" placeholder="' + (publico ? "Como você quer aparecer no PDF" : "Nome do cliente") + '"></label>' +
         '<div class="cv-sec">Hoje</div>' +
         '<div class="cv-par">' + campo("idade", "Idade", { suf: "anos" }) + campo("patrimonio", "Patrimônio investido", { pre: "R$" }) + '</div>' +
         '<div class="cv-sec">Acumulação</div>' +
         '<div class="cv-par">' + campo("aporte", "Aporte por mês", { pre: "R$" }) + campo("reajuste", "Reajuste do aporte", { suf: "% a.a.", opc: true, ph: "0" }) + '</div>' +
         campo("taxa", "Taxa de juros", { suf: "%", toggle: toggle("taxaTipo", [["anual", "ao ano"], ["mensal", "ao mês"]]) }) +
-        campo("inflacao", "Inflação esperada", { suf: "% a.a.", opc: true, ph: "Deixe vazio se a taxa já é real",
-          dica: "Com a inflação, a taxa vira taxa real e tudo aparece em dinheiro de hoje." }) +
         campo("periodo", "Período da análise", { toggle: toggle("periodoTipo", [["anos", "anos"], ["meses", "meses"]]) }) +
         '<div class="cv-sec">Independência <i>(opcional)</i></div>' +
         '<div class="cv-par">' + campo("independencia", "Parar de aportar aos", { suf: "anos", ph: "60" }) + campo("renda", "Renda desejada por mês", { pre: "R$" }) + '</div>' +
-        campo("retirada", "Taxa de retirada", { suf: "% a.a.", dica: "4% ao ano é a referência mais usada: o patrimônio necessário é 25 vezes o gasto de um ano." }) +
+        '<div class="campo cv-campo"><span>Na independência</span><div class="cv-modo">' + toggle("modo", [["renda", "Viver só da renda"], ["consumir", "Consumir o patrimônio"]]) + '</div>' +
+          '<small>' + (estado.modo === "consumir" ? "O patrimônio é usado aos poucos e acaba na idade abaixo." : "Vive só dos rendimentos: o patrimônio não diminui (renda perpétua).") + '</small></div>' +
+        (estado.modo === "consumir" ? campo("ateIdade", "Consumir até os", { suf: "anos", ph: "90" }) : "") +
         '<div class="cv-sec">Projetos de vida</div>' +
         '<div class="cv-projs" id="cv-projs">' + estado.projetos.map(linhaProjeto).join("") + '</div>' +
         '<button type="button" class="btn btn-linha cv-add" data-add>+ ADICIONAR PROJETO</button>' +
@@ -121,7 +121,7 @@ window.VHG_CURVA = (function () {
   function kpis(r) {
     var b = r.base, out = [], idade = K.num(estado.idade);
     if (r.fire) {
-      out.push(["PATRIMÔNIO NECESSÁRIO", curto(r.fire), "Para " + brl(K.num(estado.renda)) + " por mês com retirada de " + fmtCampo(estado.retirada) + "% a.a."]);
+      out.push(["PATRIMÔNIO NECESSÁRIO", curto(r.fire), "Para " + brl(K.num(estado.renda)) + " por mês, " + (estado.modo === "consumir" ? "consumindo até os " + fmtCampo(estado.ateIdade) + " anos" : "vivendo só da renda")]);
       out.push(r.alcanca
         ? ["PODE PARAR AOS", idadeTxt(r.alcanca.idade), "Quando o patrimônio alcança o necessário, mantendo o aporte", 1]
         : ["PODE PARAR AOS", "Não alcança", "Mantendo o aporte, o patrimônio não chega ao necessário até os 100 anos", 1]);
@@ -143,9 +143,9 @@ window.VHG_CURVA = (function () {
 
   function resultados(r) {
     var b = r.base, ks = kpis(r);
-    var taxaReal = b.taxaAnual, inf = K.num(estado.inflacao);
-    var premissa = "Taxa " + (isFinite(inf) && inf ? "real de " : "de ") + pct(taxaReal) + " ao ano (" + pct(Math.pow(1 + taxaReal, 1 / 12) - 1, 3) + " ao mês)" +
-      (isFinite(inf) && inf ? ", já descontada a inflação de " + fmtCampo(estado.inflacao) + "% a.a. Valores em dinheiro de hoje." : ".");
+    var taxaA = b.taxaAnual;
+    var premissa = "Taxa de " + pct(taxaA) + " ao ano (" + pct(Math.pow(1 + taxaA, 1 / 12) - 1, 3) + " ao mês), constante em todo o período.";
+    if (K.num(estado.renda) > 0 && !r.fire && estado.modo === "consumir") premissa += " Para calcular o patrimônio necessário, informe a idade em que para de aportar e até quando consumir.";
     var avisos = [];
     if (b.esgotou) avisos.push("O patrimônio acaba aos " + idadeTxt(K.num(estado.idade) + b.esgotou / 12) + ". Reduza a renda, aumente o aporte ou adie a independência.");
     if (r.eventos.length && r.semProjetos) {
@@ -160,7 +160,7 @@ window.VHG_CURVA = (function () {
       '<div class="cv-svg" id="cv-svg">' + grafico(r, GW, GH) + '<div class="cv-tip" id="cv-tip" hidden></div></div>' +
       '<div class="cv-premissa">' + premissa + '</div>' +
       (avisos.length ? '<ul class="cv-avisos">' + avisos.map(function (a) { return "<li>" + a + "</li>"; }).join("") + '</ul>' : "") + '</div>' +
-      '<div class="card-escuro cv-baixar"><div><div class="eyebrow cobre" style="margin-bottom:6px">PARA O CLIENTE</div><div class="cv-baixar-t">PDF com a curva, os números e as premissas</div></div>' +
+      '<div class="card-escuro cv-baixar"><div><div class="eyebrow cobre" style="margin-bottom:6px">' + (publico ? "SUA SIMULAÇÃO" : "PARA O CLIENTE") + '</div><div class="cv-baixar-t">PDF com a curva, os números e as premissas</div></div>' +
       '<button type="button" class="btn btn-cobre" data-pdf>BAIXAR PDF</button><div class="ext-status" data-status role="status"></div></div>' +
       '<div class="card cv-tabela"><button type="button" class="cv-tabela-bt" data-tabela aria-expanded="' + tabelaAberta + '">' + (tabelaAberta ? "Esconder" : "Ver") + ' a tabela ano a ano</button>' +
       (tabelaAberta ? tabela(r) : "") + '</div>';
@@ -330,6 +330,7 @@ window.VHG_CURVA = (function () {
         if (k === "taxaTipo") { var t = K.num(estado.taxa) / 100; if (isFinite(t)) estado.taxa = fmtCampo(100 * (tg.dataset.v === "mensal" ? Math.pow(1 + t, 1 / 12) - 1 : Math.pow(1 + t, 12) - 1), tg.dataset.v === "mensal" ? 4 : 2); }
         if (k === "periodoTipo") { var p = K.num(estado.periodo); if (isFinite(p)) estado.periodo = fmtCampo(tg.dataset.v === "meses" ? Math.round(p * 12) : +(p / 12).toFixed(1)); }
         estado[k] = tg.dataset.v; guardar();
+        if (k === "modo") { var sc = window.scrollY; render(); window.scrollTo(0, sc); return; }
         var inp = el.querySelector('[data-k="' + (k === "taxaTipo" ? "taxa" : "periodo") + '"]'); inp.value = estado[k === "taxaTipo" ? "taxa" : "periodo"];
         tg.parentNode.querySelectorAll("button").forEach(function (b) { var on = b === tg; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
         atualizar(); return;
@@ -467,15 +468,14 @@ window.VHG_CURVA = (function () {
     y += 9;
 
     // premissas
-    var inf = K.num(e.inflacao), taxa = r.base.taxaAnual;
     var prem = [
       ["Idade hoje", fmtCampo(e.idade) + " anos"], ["Patrimônio investido hoje", brl(K.num(e.patrimonio) || 0)],
       ["Aporte mensal", brl(K.num(e.aporte) || 0) + (K.num(e.reajuste) ? ", reajustado " + fmtCampo(e.reajuste) + "% ao ano" : "")],
-      ["Taxa de juros", fmtCampo(e.taxa) + "% " + (e.taxaTipo === "mensal" ? "ao mês" : "ao ano") + (isFinite(inf) && inf ? " com inflação de " + fmtCampo(e.inflacao) + "% a.a. = taxa real de " + pct(taxa) + " a.a." : "")],
+      ["Taxa de juros", fmtCampo(e.taxa) + "% " + (e.taxaTipo === "mensal" ? "ao mês" : "ao ano")],
       ["Período", fmtCampo(e.periodo) + " " + e.periodoTipo]
     ];
     if (isFinite(K.num(e.independencia))) prem.push(["Para de aportar aos", fmtCampo(e.independencia) + " anos"]);
-    if (r.fire) prem.push(["Renda desejada", brl(K.num(e.renda)) + " por mês, com retirada de " + fmtCampo(e.retirada) + "% ao ano"]);
+    if (r.fire) prem.push(["Renda desejada", brl(K.num(e.renda)) + " por mês, " + (e.modo === "consumir" ? "consumindo o patrimônio até os " + fmtCampo(e.ateIdade) + " anos" : "vivendo só da renda (o patrimônio não diminui)")]);
     function tab(head, body, opts) {
       doc.autoTable(Object.assign({ head: [head], body: body, startY: y, margin: { left: M, right: M, top: 24, bottom: 22 }, theme: "plain",
         styles: { font: F.sans, fontSize: 8, textColor: T2, cellPadding: { top: 1.6, bottom: 1.6, left: 0, right: 2.5 }, lineColor: LIN2, lineWidth: { bottom: 0.2 } },
@@ -508,5 +508,13 @@ window.VHG_CURVA = (function () {
     return { blob: doc.output("blob"), nome: arq };
   }
 
-  return { montar: function (alvo) { el = alvo; render(); }, _estado: function () { return estado; } };
+  return {
+    // opcoes.publico: página aberta do site (outro rascunho, textos para o visitante)
+    montar: function (alvo, opcoes) {
+      el = alvo; publico = !!(opcoes && opcoes.publico);
+      if (publico) CHAVE = "vhg-curva-publica";
+      estado = carregar() || padrao(); render();
+    },
+    _estado: function () { return estado; }
+  };
 })();

@@ -6,8 +6,11 @@
 //                    + aporte (até a independência)
 //                    − renda (depois da independência)
 //                    ± projetos de vida (saídas e entradas)
-//  Se a inflação for informada, a taxa digitada é tratada como
-//  nominal e convertida em taxa real: (1 + i) / (1 + inflação) − 1.
+//  A taxa é a que o Vitor combinar com o cliente: a ferramenta não
+//  desconta inflação nem imposto por conta própria.
+//  Patrimônio necessário na independência:
+//    · viver de renda:  renda ÷ taxa do mês (o patrimônio não diminui)
+//    · consumir até X:  valor presente da renda até a idade X
 //  Sem DOM: pode ser testado sozinho.
 // ─────────────────────────────────────────────────────────────
 window.VHG_CURVA_CALC = (function () {
@@ -27,8 +30,6 @@ window.VHG_CURVA_CALC = (function () {
   function taxaAnualDe(e, deltaPP) {
     var t = n0(e.taxa) / 100;
     var anual = e.taxaTipo === "mensal" ? Math.pow(1 + t, 12) - 1 : t;
-    var inf = num(e.inflacao);
-    if (isFinite(inf) && inf !== 0) anual = (1 + anual) / (1 + inf / 100) - 1;
     return anual + (deltaPP || 0) / 100;
   }
   function mensal(anual) { return Math.pow(1 + anual, 1 / 12) - 1; }
@@ -79,8 +80,15 @@ window.VHG_CURVA_CALC = (function () {
   }
 
   function numeroFire(e) {
-    var renda = n0(e.renda), sw = n0(e.retirada, 4) / 100;
-    return renda > 0 && sw > 0 ? renda * 12 / sw : null;
+    var renda = n0(e.renda), r = mensal(taxaAnualDe(e));
+    if (!(renda > 0)) return null;
+    if (e.modo === "consumir") {
+      var indep = num(e.independencia), ate = num(e.ateIdade);
+      if (!isFinite(indep) || !isFinite(ate) || ate <= indep) return null;
+      var n = Math.round((ate - indep) * 12);
+      return r > 0 ? renda * (1 - Math.pow(1 + r, -n)) / r : renda * n;
+    }
+    return r > 0 ? renda / r : null;
   }
 
   // Primeiro mês em que o patrimônio alcança o alvo (ou null)

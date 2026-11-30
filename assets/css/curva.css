@@ -9,7 +9,7 @@
 .cv-form .eyebrow { margin-bottom: 0; }
 .cv-sec { font-family: var(--serif); font-size: 19px; color: var(--petroleo); margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--linha-fina); }
 .cv-sec i, .cv-campo > span i { font-style: normal; font-family: var(--sans); font-size: 11px; letter-spacing: .04em; text-transform: none; color: var(--texto-5); }
-.cv-par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cv-par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 @media (max-width: 380px) { .cv-par { grid-template-columns: 1fr; } }
 .cv-campo { gap: 6px; min-width: 0; }
 .cv-campo > span { font-size: 10px; letter-spacing: .16em; }
@@ -97,3 +97,5 @@
 .cv-tab td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--linha-fina); color: var(--texto-2); white-space: nowrap; }
 .cv-tab th:first-child, .cv-tab td:first-child { text-align: left; padding-left: 0; }
 .cv-tab td b { color: var(--petroleo); font-weight: 600; }
+.cv-modo .cv-toggle { margin: 0; display: flex; width: 100%; }
+.cv-modo .cv-toggle button { flex: 1; padding: 9px 10px; font-size: 12.5px; }
