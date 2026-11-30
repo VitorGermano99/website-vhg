@@ -42,7 +42,8 @@
   var LINKS = [
     ["QUEM SOU", "index.html#quem-sou"],
     ["O QUE FAÇO", "index.html#o-que-faco"],
-    ["SERVIÇOS", "index.html#servicos"]
+    ["SERVIÇOS", "index.html#servicos"],
+    ["CALCULADORA", "liberdade-financeira.html"]
   ];
 
   function montarCabecalho() {
@@ -107,6 +108,7 @@
         '<div class="lista"><div>Vitor Hugo Germano</div><div><a href="mailto:' + esc(C.EMAIL) + '">' + esc(C.EMAIL) + '</a></div>' +
           '<div><a href="' + waLink() + '" target="_blank" rel="noopener">' + esc(C.WHATSAPP_EXIBICAO) + '</a></div><div>Botucatu, SP · atendimento online</div></div>' +
         '<div class="lista"><div><a href="index.html#servicos">Serviços</a></div>' +
+          '<div><a href="liberdade-financeira.html">Calculadora de liberdade financeira</a></div>' +
           '<div><a href="area.html">Área do cliente</a></div>' +
           '<div><a href="https://instagram.com/' + esc(C.INSTAGRAM) + '" target="_blank" rel="noopener">@' + esc(C.INSTAGRAM) + '</a></div>' +
           '<div><a href="https://youtube.com/@' + esc(C.YOUTUBE) + '" target="_blank" rel="noopener">YouTube</a></div></div>' +

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de liberdade financeira · VHG Planejamento Financeiro</title>
+<meta name="description" content="Simule quanto o seu patrimônio pode crescer, quando você pode parar de aportar e como seus projetos de vida mudam a curva. Gratuita, sem cadastro.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200;0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/vhg.css?v=6">
+<link rel="stylesheet" href="assets/css/v2.css?v=3">
+<link rel="stylesheet" href="assets/css/extratos.css?v=5">
+<link rel="stylesheet" href="assets/css/curva.css?v=2">
+<style>
+  .lf-cta { margin-top: clamp(28px, 5vw, 48px); display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: center; justify-content: space-between; border-radius: var(--r-lg, 28px); padding: clamp(24px, 4vw, 36px); }
+  .lf-cta .t { font-family: var(--serif); font-size: clamp(22px, 3vw, 28px); line-height: 1.25; color: var(--papel); max-width: 560px; }
+  .lf-cta p { margin: 8px 0 0; font-size: 15px; line-height: 1.65; color: rgba(242,237,228,.8); max-width: 560px; }
+  .lf-cta .btn { gap: 10px; }
+  .lf-aviso { font-size: 13px; line-height: 1.65; color: var(--texto-4); margin-top: 18px; max-width: 760px; }
+</style>
+</head>
+<body>
+<div id="vhg-header"></div>
+
+<main class="wrap pagina">
+  <div class="cabeca-pagina">
+    <div class="eyebrow">FERRAMENTA GRATUITA</div>
+    <h1 class="h1-pagina">Calculadora de liberdade financeira</h1>
+    <p class="corpo" style="max-width:640px; margin-top:16px">Veja como o seu patrimônio cresce com o tempo, com quantos anos você pode parar de aportar e como os seus projetos de vida, como a entrada de um imóvel, mudam a curva. Os valores mudam na hora e você pode baixar o resultado em PDF.</p>
+  </div>
+
+  <div id="calculadora"></div>
+
+  <div class="card-escuro lf-cta">
+    <div>
+      <div class="t">Quer transformar essa curva em um plano?</div>
+      <p>A simulação usa uma taxa constante. No planejamento, a gente olha a sua realidade: renda, gastos, investimentos e o que é importante para você.</p>
+    </div>
+    <a class="btn btn-cobre" id="lf-wa" href="#" target="_blank" rel="noopener">FALAR COM O VITOR</a>
+  </div>
+  <p class="lf-aviso">Simulação educativa, com taxa de juros constante e sem impostos ou custos. Rentabilidade passada não garante resultado futuro e esta página não é recomendação de investimento. Os valores digitados ficam só no seu navegador: nada é enviado ao site.</p>
+</main>
+
+<div id="vhg-footer"></div>
+
+<script src="assets/js/config.js?v=2"></script>
+<script src="assets/js/vhg.js?v=9"></script>
+<script src="assets/js/curva-calculo.js?v=2"></script>
+<script src="assets/js/curva.js?v=2"></script>
+<script>
+  VHG_CURVA.montar(document.getElementById("calculadora"), { publico: true });
+  var wa = document.getElementById("lf-wa");
+  wa.href = VHG.waLink("Olá, Vitor! Usei a calculadora de liberdade financeira do site e queria conversar sobre o meu planejamento.");
+  wa.insertAdjacentHTML("afterbegin", VHG.ICONE_WHATSAPP);
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/vhg.css?v=6">
 <link rel="stylesheet" href="assets/css/v2.css?v=3">
+<link rel="stylesheet" href="assets/css/arquivos.css?v=1">
 </head>
 <body data-precisa-supabase>
 <div id="vhg-header"></div>
@@ -34,6 +35,7 @@
       <div class="principal" style="flex-basis:520px">
         <div class="eyebrow" style="margin-bottom:18px">SEUS FORMULÁRIOS</div>
         <div class="lista-forms" id="forms"></div>
+        <div id="arquivos" hidden></div>
       </div>
 
       <aside>
@@ -58,9 +60,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="assets/js/config.js?v=2"></script>
-<script src="assets/js/vhg.js?v=8"></script>
+<script src="assets/js/vhg.js?v=9"></script>
 <script src="assets/js/planos.js?v=2"></script>
 <script src="assets/js/contrato-modelo.js?v=3"></script>
+<script src="assets/js/arquivos.js?v=1"></script>
 <script>
 (async function () {
   var esc = VHG.esc;
@@ -80,6 +83,8 @@
   document.getElementById("ola").textContent = "Olá, " + (VHG.primeiroNome(p, s.user) || "") + ".";
   document.getElementById("email").textContent = s.user.email;
   if (p && p.papel === "admin") VHG.barraModo("cliente");
+  // ATAs, curvas e outros PDFs que o Vitor colocou para o cliente
+  VHG_ARQUIVOS.montarCliente(document.getElementById("arquivos"), c, s.user.id);
 
   var STATUS = {
     nao_iniciado: { label: "NÃO INICIADO", cor: "#6B6358", acao: "COMEÇAR" },
