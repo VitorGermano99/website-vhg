@@ -38,7 +38,8 @@ window.VHG_CURVA_CALC = (function () {
   }
   function custosDe(e) { return Math.min(0.9, Math.max(0, n0(e.custos) / 100)); }
   // Taxa usada na projeção: a bruta menos custos e IR sobre o rendimento
-  function taxaAnualDe(e, deltaPP) { return taxaBrutaDe(e, deltaPP) * (1 - custosDe(e)); }
+  // Os cenários (deltaPP) mexem na taxa já líquida: 2 p.p. são 2 p.p. no resultado.
+  function taxaAnualDe(e, deltaPP) { return taxaBrutaDe(e) * (1 - custosDe(e)) + (deltaPP || 0) / 100; }
   function mensal(anual) { return Math.pow(1 + anual, 1 / 12) - 1; }
 
   function mesesDoPeriodo(e) {

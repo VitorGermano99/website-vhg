@@ -67,7 +67,7 @@
 .g-rot { font: 500 11px var(--sans); fill: var(--texto-4); }
 .g-rot.cobre { fill: #9A6A33; }
 .g-area { fill: rgba(18,59,71,.10); }
-.g-faixa { fill: rgba(18,59,71,.08); }
+.g-faixa { fill: rgba(18,59,71,.06); }
 .g-linha { fill: none; stroke: var(--petroleo); stroke-width: 2.4; stroke-linejoin: round; }
 .g-sem { fill: none; stroke: var(--texto-5); stroke-width: 1.6; stroke-dasharray: 5 4; }
 .g-fire { stroke: var(--cobre); stroke-width: 1.5; stroke-dasharray: 6 4; }
@@ -126,3 +126,4 @@
 .cv-form-f { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px !important; background: rgba(18,59,71,.05); border-radius: 12px; padding: 10px 14px; color: var(--petroleo) !important; }
 .cv-form-f small { font-size: 11.5px; color: var(--texto-4); }
 .cv-como { padding: 6px 22px; border-radius: var(--r-lg, 28px); }
+.g-cen { fill: none; stroke: rgba(18,59,71,.35); stroke-width: 1; stroke-dasharray: 2 3; }
