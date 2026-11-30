@@ -1,0 +1,39 @@
+/* ─────────────────────────────────────────────────────────────
+   ata.css — aba "ATA" do painel do admin (visual v2)
+   Usa também .ext-pill, .ext-baixar, .ext-status, .ext-nota e
+   .ext-passos de extratos.css.
+   ───────────────────────────────────────────────────────────── */
+.ata { display: flex; gap: clamp(28px, 5vw, 56px); flex-wrap: wrap; align-items: flex-start; }
+.ata-principal { flex: 1 1 560px; min-width: 0; }
+.ata-lado { flex: 0 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 140px; }
+@media (max-width: 999px) { .ata-lado { position: static; flex-basis: 100%; } }
+
+.ata-form { padding: clamp(22px, 4vw, 34px); display: flex; flex-direction: column; gap: 22px; border-radius: var(--r-lg, 28px); box-shadow: var(--sombra-1); }
+.ata-topo .eyebrow { margin-bottom: 8px; }
+.ata-tit { font-family: var(--serif); font-size: clamp(24px, 3vw, 30px); color: var(--petroleo); line-height: 1.15; }
+.ata-grade { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 18px; }
+@media (max-width: 560px) { .ata-grade { grid-template-columns: 1fr; } }
+.ata-form .campo > span i { font-style: normal; letter-spacing: .04em; text-transform: none; color: var(--texto-5); }
+.ata-formato { display: flex; gap: 8px; flex-wrap: wrap; }
+.ata-formato .ext-pill { min-height: 40px; padding: 0 18px; }
+.ata-form .ata-pontos { min-height: 240px; font-size: 15px; resize: none; overflow: hidden; }
+
+.ata-passos { display: flex; flex-direction: column; gap: 10px; }
+.ata-passo { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid var(--linha-suave); border-radius: var(--r-md, 20px); padding: 12px 10px 12px 14px; }
+.ata-passo-n { flex: none; width: 28px; height: 28px; margin-top: 9px; border-radius: 50%; background: var(--petroleo); color: var(--papel); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; font-feature-settings: 'tnum'; }
+.ata-passo-campos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ata-passo .ata-passo-tx { resize: none; overflow: hidden; min-height: 46px; }
+.ata-passo-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+.ata-passo-meta label { display: flex; align-items: center; gap: 8px; flex: 1 1 160px; min-width: 0; }
+.ata-passo-meta label > span { font-size: 10px; font-weight: 500; letter-spacing: .18em; color: var(--texto-4); text-transform: uppercase; flex: none; width: 44px; }
+.ata-passo-meta .input { min-height: 40px; padding: 8px 12px; font-size: 14px; }
+.ata-passo-meta select.input { padding-right: 34px; }
+.ata-remover { flex: none; margin-top: 8px; background: none; border: 1px solid transparent; border-radius: 50%; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--texto-4); cursor: pointer; }
+.ata-remover:hover { border-color: var(--linha); color: var(--erro); }
+.ata-add { align-self: flex-start; margin-top: 10px; gap: 8px; min-height: 40px; font-size: 11px; }
+
+.ata-dicas { padding: 24px 28px; border-radius: var(--r-lg, 28px); }
+.ata-nova { margin-top: 18px; width: 100%; min-height: 42px; font-size: 11px; }
+.ata-nova.perigo { border-color: var(--erro); color: var(--erro); }
+.ext-status.ok { color: #BFD8C6; }
+.ext-status.erro { color: #F3B7A8; }
