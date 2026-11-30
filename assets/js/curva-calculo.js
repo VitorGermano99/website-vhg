@@ -190,7 +190,7 @@ window.VHG_CURVA_CALC = (function () {
     for (var i = 12; i < s.length; i += 12) { out.push(linha(s[i], ant, s.slice(i - 11, i + 1))); ant = s[i]; }
     if ((s.length - 1) % 12) out.push(linha(s[s.length - 1], ant, s.slice(ant.m + 1)));
     function linha(x, a, meses) {
-      return { m: x.m, idade: x.idade, inicial: a.p, p: x.p, investido: x.investido, juros: x.juros, jurosNoAno: x.juros - a.juros,
+      return { m: x.m, idade: x.idade, idadeInicio: a.idade, inicial: a.p, p: x.p, investido: x.investido, juros: x.juros, jurosNoAno: x.juros - a.juros,
         aportes: x.aportado - a.aportado, saques: x.retirado - a.retirado, projetos: x.projetos - a.projetos,
         renda: meses.some(function (q) { return q.renda; }), inicioRenda: !a.renda && meses.some(function (q) { return q.renda; }) };
     }
