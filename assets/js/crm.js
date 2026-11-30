@@ -52,7 +52,7 @@ window.VHG_CRM = (function () {
   ];
 
   var el, c, pessoas = [], contas = [], statusConta = {}, carregado = false, erroTabela = null;
-  var ui = { vista: "funil", busca: "", filtro: "todos", verFeitas: false, verTodosEncerrados: false, lista: null };
+  var ui = { vista: "funil", busca: "", filtro: "todos", verFeitas: false, lista: null };
 
   function esc(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(.*?\)|\*/g, " ").replace(/[^a-z0-9]+/g, " ").trim(); }
@@ -189,12 +189,13 @@ window.VHG_CRM = (function () {
       else selos.push('<span class="crm-selo falta">convite enviado · falta ficha</span>');
       if (!p.pagante) selos.push('<span class="crm-selo falta">falta pagamento</span>');
     }
+    // cartão compacto: nome e detalhes à esquerda, ações na mesma linha
     return '<div class="crm-card" draggable="true" data-id="' + p.id + '">' +
-      '<button type="button" class="crm-card-nome" data-abrir="' + p.id + '">' + esc(p.nome) + "</button>" +
+      '<div class="crm-card-tx"><button type="button" class="crm-card-nome" data-abrir="' + p.id + '">' + esc(p.nome) + "</button>" +
       (meta ? '<div class="crm-card-meta">' + esc(meta) + "</div>" : "") +
-      (selos.length ? '<div class="crm-selos">' + selos.join("") + "</div>" : "") +
+      (selos.length ? '<div class="crm-selos">' + selos.join("") + "</div>" : "") + "</div>" +
       '<div class="crm-card-pe">' +
-        (p.telefone ? '<a class="crm-wa" href="' + waLink(p.telefone) + '" target="_blank" rel="noopener" title="Abrir no WhatsApp">' + I.wa + "</a>" : "<span></span>") +
+        (p.telefone ? '<a class="crm-wa" href="' + waLink(p.telefone) + '" target="_blank" rel="noopener" title="Abrir no WhatsApp">' + I.wa + "</a>" : "") +
         '<span class="crm-mover">' +
           (i > 0 ? '<button type="button" data-mover="' + p.id + '" data-para="' + ETAPAS[i - 1].id + '" title="Voltar para ' + ETAPAS[i - 1].nome + '" aria-label="Voltar para ' + ETAPAS[i - 1].nome + '">' + I.volta + "</button>" : "") +
           (i < ETAPAS.length - 1 ? '<button type="button" data-mover="' + p.id + '" data-para="' + ETAPAS[i + 1].id + '" title="Mover para ' + ETAPAS[i + 1].nome + '" aria-label="Mover para ' + ETAPAS[i + 1].nome + '">' + I.seta + "</button>" : "") +
@@ -206,13 +207,12 @@ window.VHG_CRM = (function () {
     if (!pessoas.length) return vazio();
     return '<div class="crm-funil">' + ETAPAS.map(function (e) {
       var col = lista.filter(function (p) { return p.etapa === e.id; });
-      col.sort(e.id === "encerrado" ? function (a, b) { return String(b.atualizado_em).localeCompare(String(a.atualizado_em)); } : function (a, b) { return (a.ordem || 0) - (b.ordem || 0) || ordenarNome(a, b); });
-      var total = col.length, corte = e.id === "encerrado" && !ui.verTodosEncerrados && !ui.busca && total > 8;
-      if (corte) col = col.slice(0, 8);
+      // sempre em ordem alfabética; cada coluna rola sozinha quando é longa
+      col.sort(ordenarNome);
+      var total = col.length;
       return '<section class="crm-col" data-col="' + e.id + '"><header><div class="crm-col-t">' + e.nome + '<span class="cont">' + total + '</span></div><div class="crm-col-d">' + e.desc + "</div></header>" +
         '<div class="crm-col-cards">' + col.map(cartao).join("") +
         (e.id === "prospeccao" ? '<button type="button" class="crm-add-col" data-novo-etapa="prospeccao">' + I.mais + " Adicionar</button>" : "") +
-        (corte ? '<button type="button" class="crm-add-col" data-ver-encerrados>Ver todos os ' + total + "</button>" : "") +
         "</div></section>";
     }).join("") + "</div>" +
     '<p class="crm-dica">Arraste os cartões entre as colunas, ou use as setas. Ao mover alguém para <b>Ativos</b>, a pessoa passa a contar como pagante.</p>';
@@ -316,7 +316,6 @@ window.VHG_CRM = (function () {
     v.querySelectorAll("[data-mover]").forEach(function (b) { b.addEventListener("click", function () { moverPara(porId(b.dataset.mover), b.dataset.para); }); });
     v.querySelectorAll("[data-novo-etapa]").forEach(function (b) { b.addEventListener("click", function () { abrirFicha(null, b.dataset.novoEtapa); }); });
     v.querySelectorAll("[data-importar]").forEach(function (b) { b.addEventListener("click", abrirImportar); });
-    var ve = v.querySelector("[data-ver-encerrados]"); if (ve) ve.addEventListener("click", function () { ui.verTodosEncerrados = true; renderVista(); });
     v.querySelectorAll("[data-filtro]").forEach(function (b) { b.addEventListener("click", function () { ui.filtro = b.dataset.filtro; renderVista(); }); });
     v.querySelectorAll("[data-tg]").forEach(function (b) {
       b.addEventListener("click", function () {

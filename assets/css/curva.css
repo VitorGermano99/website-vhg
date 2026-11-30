@@ -67,7 +67,7 @@
 .g-rot { font: 500 11px var(--sans); fill: var(--texto-4); }
 .g-rot.cobre { fill: #9A6A33; }
 .g-area { fill: rgba(18,59,71,.10); }
-.g-faixa { fill: rgba(18,59,71,.08); }
+.g-faixa { fill: rgba(18,59,71,.06); }
 .g-linha { fill: none; stroke: var(--petroleo); stroke-width: 2.4; stroke-linejoin: round; }
 .g-sem { fill: none; stroke: var(--texto-5); stroke-width: 1.6; stroke-dasharray: 5 4; }
 .g-fire { stroke: var(--cobre); stroke-width: 1.5; stroke-dasharray: 6 4; }
@@ -92,9 +92,9 @@
 .cv-tabela { padding: 6px 22px; border-radius: var(--r-lg, 28px); }
 .cv-tabela-bt { background: none; border: none; padding: 14px 0; font: 600 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--petroleo); cursor: pointer; }
 .cv-tab-scroll { overflow-x: auto; margin: 0 -22px 14px; padding: 0 22px; }
-.cv-tab { width: 100%; border-collapse: collapse; font-size: 13px; font-feature-settings: 'tnum'; }
-.cv-tab th { font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-4); text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
-.cv-tab td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--linha-fina); color: var(--texto-2); white-space: nowrap; }
+.cv-tab { width: 100%; border-collapse: collapse; font-size: 12.5px; font-feature-settings: 'tnum'; }
+.cv-tab th { font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-4); text-align: right; padding: 8px 7px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.cv-tab td { text-align: right; padding: 7px 7px; border-bottom: 1px solid var(--linha-fina); color: var(--texto-2); white-space: nowrap; }
 .cv-tab th:first-child, .cv-tab td:first-child { text-align: left; padding-left: 0; }
 .cv-tab td b { color: var(--petroleo); font-weight: 600; }
 .cv-modo .cv-toggle { margin: 0; display: flex; width: 100%; }
@@ -102,3 +102,30 @@
 .cv-baixar-bts { display: flex; flex-wrap: wrap; gap: 10px; }
 .cv-baixar .btn-linha-clara { border: 1px solid rgba(242,237,228,.35); color: var(--papel); background: transparent; border-radius: var(--r-pill, 999px); }
 .cv-baixar .btn-linha-clara:hover { border-color: var(--papel); }
+
+/* plano em uma frase e números de apoio */
+.cv-plano { padding: 20px 22px; border-radius: var(--r-lg, 24px); }
+.cv-frase { margin: 0; font-family: var(--serif); font-size: clamp(17px, 1.9vw, 20px); line-height: 1.5; color: var(--petroleo-escuro); }
+.cv-frase b { font-weight: 500; color: var(--petroleo); background: linear-gradient(transparent 62%, rgba(192,138,78,.25) 62%); }
+.cv-det { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 20px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha-fina); }
+.cv-det .r { font-size: 9.5px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-4); }
+.cv-det .v { font-family: var(--serif); font-size: 20px; color: var(--petroleo); margin: 4px 0 2px; font-feature-settings: 'tnum'; }
+.cv-det .s { font-size: 12px; line-height: 1.45; color: var(--texto-3); }
+.cv-barra { height: 6px; border-radius: 99px; background: rgba(18,59,71,.08); overflow: hidden; margin: 6px 0 4px; }
+.cv-barra i { display: block; height: 100%; background: var(--cobre); border-radius: 99px; }
+.cv-legenda i.l-plano { border-top: 2px solid var(--cobre); }
+.g-plano { fill: none; stroke: var(--cobre); stroke-width: 1.8; opacity: .85; }
+.cv-tab tr.renda td { background: rgba(192,138,78,.07); }
+.cv-tab tr.inicio td { border-top: 2px solid var(--cobre); }
+.cv-tab-nota { font-size: 12px; color: var(--texto-4); margin: 10px 0 0; }
+/* como funciona */
+.cv-como-tx { padding: 4px 2px 6px; max-width: 760px; }
+.cv-como-tx h4 { font: 400 18px var(--serif); color: var(--petroleo); margin: 20px 0 6px; }
+.cv-como-tx p, .cv-como-tx li { font-size: 14px; line-height: 1.7; color: var(--texto-2); margin: 0 0 8px; }
+.cv-como-tx ul { padding-left: 18px; margin: 0 0 8px; }
+.cv-form-f { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px !important; background: rgba(18,59,71,.05); border-radius: 12px; padding: 10px 14px; color: var(--petroleo) !important; }
+.cv-form-f small { font-size: 11.5px; color: var(--texto-4); }
+.cv-como { padding: 6px 22px; border-radius: var(--r-lg, 28px); }
+.g-cen { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.g-cen.otim { stroke: #2F6B4C; } .g-cen.cons { stroke: var(--texto-4); }
+.cv-legenda i.l-otim { border-top: 2px dashed #2F6B4C; } .cv-legenda i.l-cons { border-top: 2px dashed var(--texto-4); }
