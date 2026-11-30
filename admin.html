@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="assets/css/extratos.css?v=5">
 <link rel="stylesheet" href="assets/css/ata.css?v=1">
 <link rel="stylesheet" href="assets/css/curva.css?v=1">
+<link rel="stylesheet" href="assets/css/crm.css?v=1">
 <style>
   .abas { display: inline-flex; gap: 2px; padding: 4px; margin-bottom: 28px; flex-wrap: wrap; background: var(--papel-claro); border: 1px solid rgba(18,59,71,.09); border-radius: 999px; }
   .abas button { background: none; border: none; border-radius: 999px; padding: 0 20px; font-size: 12px; font-weight: 600; letter-spacing: .14em; color: var(--texto-4); cursor: pointer; min-height: 42px; transition: background-color .2s, color .2s; }
@@ -68,6 +69,7 @@
         <div class="abas" role="tablist">
           <button type="button" class="on" data-aba="clientes" role="tab">CLIENTES<span class="cont" id="n-clientes"></span></button>
           <button type="button" data-aba="instagram" role="tab">INSTAGRAM</button>
+          <button type="button" data-aba="crm" role="tab">CRM</button>
           <button type="button" data-aba="extratos" role="tab">EXTRATOS</button>
           <button type="button" data-aba="ata" role="tab">ATA</button>
           <button type="button" data-aba="curva" role="tab">CURVA</button>
@@ -78,6 +80,7 @@
         <div id="aba-extratos" hidden></div>
         <div id="aba-ata" hidden></div>
         <div id="aba-curva" hidden></div>
+        <div id="aba-crm" hidden></div>
       </div>
 
       <aside style="flex-basis:300px" id="lateral">
@@ -133,6 +136,7 @@
 <script src="assets/js/ata.js?v=1"></script>
 <script src="assets/js/curva-calculo.js?v=1"></script>
 <script src="assets/js/curva.js?v=1"></script>
+<script src="assets/js/crm.js?v=1"></script>
 <script>
 (async function () {
   var esc = VHG.esc;
@@ -154,14 +158,15 @@
   function erro(msg) { var e = document.getElementById("erro"); e.textContent = msg || ""; e.hidden = !msg; }
 
   /* ── Abas ─────────────────────────────────────────────── */
-  var estudioMontado = false, extratosMontado = false, ataMontada = false, curvaMontada = false;
+  var estudioMontado = false, extratosMontado = false, ataMontada = false, curvaMontada = false, crmMontado = false;
   function abrirAba(aba) {
     document.querySelectorAll("[data-aba]").forEach(function (x) { x.classList.toggle("on", x.dataset.aba === aba); });
-    ["clientes", "instagram", "extratos", "ata", "curva"].forEach(function (a) { document.getElementById("aba-" + a).hidden = aba !== a; });
+    ["clientes", "instagram", "crm", "extratos", "ata", "curva"].forEach(function (a) { document.getElementById("aba-" + a).hidden = aba !== a; });
     // O estúdio do Instagram e os extratos usam a largura toda
     document.getElementById("lateral").hidden = aba !== "clientes";
     if (aba === "instagram" && !estudioMontado) { estudioMontado = true; VHG_ESTUDIO.montar(document.getElementById("aba-instagram")); }
     if (aba === "extratos" && !extratosMontado) { extratosMontado = true; VHG_EXTRATOS.montar(document.getElementById("aba-extratos")); }
+    if (aba === "crm" && !crmMontado) { crmMontado = true; VHG_CRM.montar(document.getElementById("aba-crm"), c); }
     if (aba === "curva" && !curvaMontada) { curvaMontada = true; VHG_CURVA.montar(document.getElementById("aba-curva")); }
     if (aba === "ata" && !ataMontada) {
       ataMontada = true;
@@ -181,6 +186,7 @@
   if (location.hash === "#extratos") abrirAba("extratos");
   if (location.hash === "#ata") abrirAba("ata");
   if (location.hash === "#curva") abrirAba("curva");
+  if (location.hash === "#crm") abrirAba("crm");
 
   /* ── Clientes ─────────────────────────────────────────── */
   async function carregarClientes() {
