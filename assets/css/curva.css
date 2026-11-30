@@ -126,4 +126,6 @@
 .cv-form-f { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px !important; background: rgba(18,59,71,.05); border-radius: 12px; padding: 10px 14px; color: var(--petroleo) !important; }
 .cv-form-f small { font-size: 11.5px; color: var(--texto-4); }
 .cv-como { padding: 6px 22px; border-radius: var(--r-lg, 28px); }
-.g-cen { fill: none; stroke: rgba(18,59,71,.35); stroke-width: 1; stroke-dasharray: 2 3; }
+.g-cen { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.g-cen.otim { stroke: #2F6B4C; } .g-cen.cons { stroke: var(--texto-4); }
+.cv-legenda i.l-otim { border-top: 2px dashed #2F6B4C; } .cv-legenda i.l-cons { border-top: 2px dashed var(--texto-4); }
