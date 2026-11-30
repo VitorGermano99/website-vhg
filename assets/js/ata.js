@@ -95,9 +95,10 @@ window.VHG_ATA = (function () {
       '</div>' +
       '<aside class="ata-lado">' +
         '<div class="card-escuro"><div class="eyebrow cobre">GERAR A ATA</div><div class="ext-baixar">' +
-          '<button type="button" class="prim" data-pdf>' + I.file + '<span class="tx"><b>Baixar ATA em PDF</b><span>No visual VHG, para o cliente</span></span>' + I.down + '</button></div>' +
+          '<button type="button" class="prim" data-pdf>' + I.file + '<span class="tx"><b>Baixar ATA em PDF</b><span>No visual VHG, para o cliente</span></span>' + I.down + '</button>' +
+          (opcoes.enviar ? '<button type="button" data-enviar>' + I.file + '<span class="tx"><b>Enviar para a área do cliente</b><span>O cliente baixa em Seus arquivos</span></span></button>' : "") + '</div>' +
           '<div class="ext-status" data-status role="status"></div>' +
-          '<div class="ext-nota">' + I.lock + '<span>O PDF é criado aqui no navegador e vai direto para Downloads. Nada fica salvo no site.</span></div></div>' +
+          '<div class="ext-nota">' + I.lock + '<span>' + (opcoes.enviar ? "O PDF é criado aqui no navegador. Só fica salvo no site se você enviar para a área do cliente." : "O PDF é criado aqui no navegador e vai direto para Downloads. Nada fica salvo no site.") + '</span></div></div>' +
         '<div class="card ata-dicas"><div class="eyebrow" style="letter-spacing:.22em">COMO FUNCIONA</div><ol class="ext-passos">' +
           '<li>Preencha durante ou depois da reunião. O texto fica guardado <b>só neste navegador</b> até você começar uma nova ATA.</li>' +
           '<li>Nas reuniões online, cole as anotações da IA em <b>Pontos discutidos</b>.</li>' +
@@ -170,6 +171,8 @@ window.VHG_ATA = (function () {
       el.querySelector("#ata-cliente").focus();
     });
     el.querySelector("[data-pdf]").addEventListener("click", baixarPDF);
+    var env = el.querySelector("[data-enviar]");
+    if (env) env.addEventListener("click", function () { baixarPDF(true); });
   }
 
   // Pede a confirmação dentro da página (sem alert/confirm do navegador)
@@ -190,13 +193,15 @@ window.VHG_ATA = (function () {
     if (foco !== undefined) { var t = box.querySelectorAll(".ata-passo-tx")[foco]; if (t) t.focus(); }
   }
 
-  async function baixarPDF() {
-    var b = el.querySelector("[data-pdf]");
+  // paraCliente: em vez de baixar, abre o diálogo de envio para a área do cliente
+  async function baixarPDF(paraCliente) {
+    var b = el.querySelector(paraCliente === true ? "[data-enviar]" : "[data-pdf]");
     if (!estado.cliente.trim()) { aviso("Informe o nome do cliente.", "erro"); el.querySelector("#ata-cliente").focus(); return; }
     if (!estado.pontos.trim() && !estado.passos.some(function (p) { return p.texto.trim(); })) { aviso("Escreva os pontos discutidos ou algum próximo passo.", "erro"); el.querySelector("#ata-pontos").focus(); return; }
     b.disabled = true; aviso("Gerando o PDF…");
     try {
       var r = await pdf(estado);
+      if (paraCliente === true) { aviso(""); await opcoes.enviar(r.blob, r.nome, estado.cliente.trim()); return; }
       baixarBlob(r.blob, r.nome);
       aviso("PDF baixado: " + r.nome + ". O texto continua aqui até você clicar em Nova ATA.", "ok");
     } catch (e) {

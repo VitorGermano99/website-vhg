@@ -99,3 +99,6 @@
 .cv-tab td b { color: var(--petroleo); font-weight: 600; }
 .cv-modo .cv-toggle { margin: 0; display: flex; width: 100%; }
 .cv-modo .cv-toggle button { flex: 1; padding: 9px 10px; font-size: 12.5px; }
+.cv-baixar-bts { display: flex; flex-wrap: wrap; gap: 10px; }
+.cv-baixar .btn-linha-clara { border: 1px solid rgba(242,237,228,.35); color: var(--papel); background: transparent; border-radius: var(--r-pill, 999px); }
+.cv-baixar .btn-linha-clara:hover { border-color: var(--papel); }

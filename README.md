@@ -11,12 +11,13 @@ O site é **HTML, CSS e JavaScript puro**: não precisa instalar nada nem rodar 
 | `index.html` | Home: hero, provocação, Quem sou, O que faço, Serviços, Fale comigo |
 | `formularios.html` | Endereço antigo do pedido de conversa. Só redireciona para o WhatsApp no fim da página inicial |
 | `entrar.html` | Login, "esqueci minha senha" e criação de senha (pelo link do convite) |
-| `area.html` | Área do cliente: status da ficha e do diagnóstico, e acesso ao relatório |
+| `area.html` | Área do cliente: status da ficha e do diagnóstico, acesso ao relatório e **Seus arquivos** (ATAs, curvas e outros PDFs que o Vitor coloca para o cliente baixar) |
+| `liberdade-financeira.html` | Calculadora de liberdade financeira, aberta para qualquer visitante. Simula a curva do patrimônio, quando dá para parar de aportar e o efeito dos projetos de vida, e baixa o resultado em PDF. Nada é enviado ao site |
 | `ficha.html` | Ficha cadastral (passo 1 do cliente): dados de qualificação do contrato, endereço (com busca por CEP) e plano escolhido. Salva sozinha no Supabase |
 | `contrato.html` | Contrato (passo 2): gerado com os dados da ficha e assinado eletronicamente no próprio site |
 | `diagnostico.html` | Diagnóstico em 10 etapas, com as mesmas perguntas e a mesma lógica do diagnóstico da HZ. Salva sozinho no Supabase e permite pausar e continuar |
 | `relatorio.html` | Relatório em 13 seções, montado na hora a partir das respostas. O botão "Baixar PDF" usa a impressão do navegador |
-| `admin.html` | Painel do admin: clientes, fichas, diagnósticos, liberação de relatórios e pedidos de conversa. Permite editar o nome dos clientes e editar, adicionar ou apagar contatos, com anotações internas. A aba **Instagram** é um estúdio com os arquivos da identidade visual e modelos editáveis (destaques, carrossel, posts, stories, capas de reels, stickers e recursos de edição de reels) que exportam PNG no tamanho final |
+| `admin.html` | Painel do admin: clientes, fichas, diagnósticos, liberação de relatórios e pedidos de conversa. Permite editar o nome dos clientes e editar, adicionar ou apagar contatos, com anotações internas. A aba **Instagram** é um estúdio com os arquivos da identidade visual e modelos editáveis (destaques, carrossel, posts, stories, capas de reels, stickers e recursos de edição de reels) que exportam PNG no tamanho final. A aba **CRM** organiza os clientes em funil, base, pendências, oportunidades e números, e importa a planilha BASE.xlsx. A aba **ATA** gera a ata de reunião em PDF e a aba **Curva** gera a curva de liberdade financeira do cliente; as duas podem enviar o PDF direto para a área do cliente. O botão **Arquivos** em cada cliente mostra, envia e apaga os arquivos dele |
 | `assets/marca/` | Arquivos oficiais da identidade visual (logos, avatares, bases para o Canva, fontes), baixados pela aba Instagram do admin |
 | `politica-privacidade.html` | Política de privacidade (revise o texto antes de publicar) |
 
@@ -44,6 +45,8 @@ No banco ficam guardados **só os dados das respostas**. O relatório não é sa
    4. `4-fichas.sql`
    5. `5-admins-e-conferencia.sql`, que no final lista as tabelas criadas.
    6. `6-contratos.sql`, que cria a tabela dos contratos assinados.
+   7. `7-crm.sql`, que cria a tabela do CRM (só o admin lê e escreve).
+   8. `8-arquivos.sql`, que cria a pasta privada "arquivos" no Storage (cada cliente só vê a própria subpasta).
 
    Todos podem ser rodados de novo sem perder dados.
 3. **Copie as chaves** em *Project Settings › API* para o arquivo `assets/js/config.js` (já preenchido para o projeto atual):
@@ -82,7 +85,12 @@ assets/js/planos.js              planos, preços, prazos e formas de pagamento (
 assets/js/contrato-modelo.js     texto do contrato e dados do contratado — MODELO PROVISÓRIO, revisar antes de usar
 assets/js/exemplo-diagnostico.js respostas fictícias usadas em relatorio.html?demo
 assets/css/formulario.css       visual da ficha cadastral e do diagnóstico
-supabase/1…5-*.sql              tabelas e regras de segurança (RLS), em cinco partes
+assets/js/ata.js                ATA de reunião em PDF (aba ATA)
+assets/js/curva-calculo.js      contas da curva de liberdade financeira
+assets/js/curva.js              tela, gráfico e PDF da curva (admin e página pública)
+assets/js/crm.js                CRM (aba CRM) e importação da BASE.xlsx
+assets/js/arquivos.js           arquivos de cada cliente no Supabase Storage
+supabase/1…8-*.sql              tabelas, Storage e regras de segurança (RLS), em oito partes
 design/                         protótipos originais do Claude Design (referência, não publicar)
 ```
 

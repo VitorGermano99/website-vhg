@@ -14,7 +14,7 @@ window.VHG_CURVA = (function () {
   "use strict";
 
   var K = window.VHG_CURVA_CALC;
-  var CHAVE = "vhg-curva-simulacao", publico = false;
+  var CHAVE = "vhg-curva-simulacao", publico = false, enviarFn = null;
   var LIBS = {
     jspdf: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
     autotable: "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"
@@ -161,7 +161,7 @@ window.VHG_CURVA = (function () {
       '<div class="cv-premissa">' + premissa + '</div>' +
       (avisos.length ? '<ul class="cv-avisos">' + avisos.map(function (a) { return "<li>" + a + "</li>"; }).join("") + '</ul>' : "") + '</div>' +
       '<div class="card-escuro cv-baixar"><div><div class="eyebrow cobre" style="margin-bottom:6px">' + (publico ? "SUA SIMULAÇÃO" : "PARA O CLIENTE") + '</div><div class="cv-baixar-t">PDF com a curva, os números e as premissas</div></div>' +
-      '<button type="button" class="btn btn-cobre" data-pdf>BAIXAR PDF</button><div class="ext-status" data-status role="status"></div></div>' +
+      '<div class="cv-baixar-bts"><button type="button" class="btn btn-cobre" data-pdf>BAIXAR PDF</button>' + (enviarFn ? '<button type="button" class="btn btn-linha-clara" data-enviar>ENVIAR AO CLIENTE</button>' : "") + '</div><div class="ext-status" data-status role="status"></div></div>' +
       '<div class="card cv-tabela"><button type="button" class="cv-tabela-bt" data-tabela aria-expanded="' + tabelaAberta + '">' + (tabelaAberta ? "Esconder" : "Ver") + ' a tabela ano a ano</button>' +
       (tabelaAberta ? tabela(r) : "") + '</div>';
   }
@@ -295,6 +295,8 @@ window.VHG_CURVA = (function () {
     if (bt) bt.addEventListener("click", function () { tabelaAberta = !tabelaAberta; atualizar(); });
     var pdfBt = el.querySelector("[data-pdf]");
     if (pdfBt) pdfBt.addEventListener("click", baixarPDF);
+    var envBt = el.querySelector("[data-enviar]");
+    if (envBt) envBt.addEventListener("click", function () { baixarPDF(true); });
   }
 
   // ── Eventos do formulário ────────────────────────────────────
@@ -383,10 +385,13 @@ window.VHG_CURVA = (function () {
     a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
-  async function baixarPDF() {
-    var b = el.querySelector("[data-pdf]"), st = el.querySelector("[data-status]");
+  async function baixarPDF(paraCliente) {
+    var b = el.querySelector(paraCliente === true ? "[data-enviar]" : "[data-pdf]"), st = el.querySelector("[data-status]");
     b.disabled = true; st.className = "ext-status"; st.textContent = "Gerando o PDF…";
-    try { var r = await pdf(estado, K.resultado(estado)); baixarBlob(r.blob, r.nome); st.className = "ext-status ok"; st.textContent = "PDF baixado: " + r.nome; }
+    try {
+      var r = await pdf(estado, K.resultado(estado));
+      if (paraCliente === true) { st.textContent = ""; await enviarFn(r.blob, r.nome, (estado.nome || "").trim()); return; }
+      baixarBlob(r.blob, r.nome); st.className = "ext-status ok"; st.textContent = "PDF baixado: " + r.nome; }
     catch (e) { console.error(e); st.className = "ext-status erro"; st.textContent = e.message || "Não consegui gerar o PDF."; }
     finally { b.disabled = false; }
   }
@@ -509,9 +514,11 @@ window.VHG_CURVA = (function () {
   }
 
   return {
+    // opcoes.enviar(blob, nome, cliente): botão "Enviar ao cliente" (admin)
     // opcoes.publico: página aberta do site (outro rascunho, textos para o visitante)
     montar: function (alvo, opcoes) {
       el = alvo; publico = !!(opcoes && opcoes.publico);
+      enviarFn = (opcoes && opcoes.enviar) || null;   // só no admin: envia o PDF para a área de um cliente
       if (publico) CHAVE = "vhg-curva-publica";
       estado = carregar() || padrao(); render();
     },

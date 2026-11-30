@@ -14,8 +14,9 @@
 <link rel="stylesheet" href="assets/css/v2.css?v=3">
 <link rel="stylesheet" href="assets/css/extratos.css?v=5">
 <link rel="stylesheet" href="assets/css/ata.css?v=1">
-<link rel="stylesheet" href="assets/css/curva.css?v=2">
+<link rel="stylesheet" href="assets/css/curva.css?v=3">
 <link rel="stylesheet" href="assets/css/crm.css?v=1">
+<link rel="stylesheet" href="assets/css/arquivos.css?v=1">
 <style>
   .abas { display: inline-flex; gap: 2px; padding: 4px; margin-bottom: 28px; flex-wrap: wrap; background: var(--papel-claro); border: 1px solid rgba(18,59,71,.09); border-radius: 999px; }
   .abas button { background: none; border: none; border-radius: 999px; padding: 0 20px; font-size: 12px; font-weight: 600; letter-spacing: .14em; color: var(--texto-4); cursor: pointer; min-height: 42px; transition: background-color .2s, color .2s; }
@@ -133,10 +134,11 @@
 <script src="assets/js/extratos-categorias.js?v=6"></script>
 <script src="assets/js/extratos-saidas.js?v=5"></script>
 <script src="assets/js/extratos.js?v=8"></script>
-<script src="assets/js/ata.js?v=1"></script>
+<script src="assets/js/ata.js?v=2"></script>
 <script src="assets/js/curva-calculo.js?v=2"></script>
-<script src="assets/js/curva.js?v=2"></script>
+<script src="assets/js/curva.js?v=3"></script>
 <script src="assets/js/crm.js?v=1"></script>
+<script src="assets/js/arquivos.js?v=1"></script>
 <script>
 (async function () {
   var esc = VHG.esc;
@@ -167,7 +169,7 @@
     if (aba === "instagram" && !estudioMontado) { estudioMontado = true; VHG_ESTUDIO.montar(document.getElementById("aba-instagram")); }
     if (aba === "extratos" && !extratosMontado) { extratosMontado = true; VHG_EXTRATOS.montar(document.getElementById("aba-extratos")); }
     if (aba === "crm" && !crmMontado) { crmMontado = true; VHG_CRM.montar(document.getElementById("aba-crm"), c); }
-    if (aba === "curva" && !curvaMontada) { curvaMontada = true; VHG_CURVA.montar(document.getElementById("aba-curva")); }
+    if (aba === "curva" && !curvaMontada) { curvaMontada = true; VHG_CURVA.montar(document.getElementById("aba-curva"), { enviar: enviarAoCliente }); }
     if (aba === "ata" && !ataMontada) {
       ataMontada = true;
       // Só a lista de nomes, para sugerir no campo Cliente. A ATA em si não é salva.
@@ -175,10 +177,12 @@
         var r = await c.from("perfis").select("nome, papel");
         if (r.error) throw r.error;
         return r.data.filter(function (p) { return p.papel !== "admin"; }).map(function (p) { return p.nome; });
-      } });
+      }, enviar: enviarAoCliente });
     }
     history.replaceState(null, "", aba === "clientes" ? location.pathname : "#" + aba);
   }
+  // PDF da ATA ou da curva → "Seus arquivos" na área do cliente
+  function enviarAoCliente(blob, nome, cliente) { return VHG_ARQUIVOS.enviarDialogo(c, blob, nome, cliente); }
   document.querySelectorAll("[data-aba]").forEach(function (b) {
     b.addEventListener("click", function () { abrirAba(b.dataset.aba); });
   });
@@ -232,7 +236,7 @@
         acoes += '<button type="button" class="acao-tabela" data-acao="reabrir" data-id="' + d.id + '">REABRIR</button>';
       }
       return "<tr><td><strong>" + esc(nome) + '</strong><div class="pequeno">' + esc(p.email) + "</div>" +
-        '<div style="margin-top:8px"><button type="button" class="acao-tabela" data-editar-cliente="' + p.id + '" data-nome="' + esc(p.nome || "") + '" data-email="' + esc(p.email) + '">EDITAR NOME</button></div></td>' +
+        '<div style="margin-top:8px"><button type="button" class="acao-tabela" data-editar-cliente="' + p.id + '" data-nome="' + esc(p.nome || "") + '" data-email="' + esc(p.email) + '">EDITAR NOME</button> <button type="button" class="acao-tabela" data-arquivos="' + p.id + '">ARQUIVOS</button></div></td>' +
         "<td>" + stFicha + "</td>" +
         "<td>" + stContrato + "</td>" +
         "<td>" + status + "</td>" +
@@ -249,6 +253,12 @@
           salvar: function (v) { return c.from("perfis").update({ nome: v.nome.trim() || null }).eq("id", b.dataset.editarCliente); },
           depois: carregarClientes
         });
+      });
+    });
+    el.querySelectorAll("[data-arquivos]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var p = clientes.filter(function (x) { return x.id === b.dataset.arquivos; })[0];
+        VHG_ARQUIVOS.painelAdmin(c, { id: p.id, nome: p.nome, email: p.email });
       });
     });
     el.querySelectorAll("[data-cancelar-contrato]").forEach(function (b) {
