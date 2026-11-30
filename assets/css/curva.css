@@ -1,0 +1,99 @@
+/* ─────────────────────────────────────────────────────────────
+   curva.css — aba "Curva" do painel do admin (visual v2)
+   Usa também .ext-status de extratos.css.
+   ───────────────────────────────────────────────────────────── */
+.cv { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: clamp(20px, 3vw, 32px); align-items: start; }
+@media (max-width: 999px) { .cv { grid-template-columns: minmax(0, 1fr); } }
+
+.cv-form { padding: clamp(20px, 3vw, 28px); display: flex; flex-direction: column; gap: 14px; border-radius: var(--r-lg, 28px); box-shadow: var(--sombra-1); }
+.cv-form .eyebrow { margin-bottom: 0; }
+.cv-sec { font-family: var(--serif); font-size: 19px; color: var(--petroleo); margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--linha-fina); }
+.cv-sec i, .cv-campo > span i { font-style: normal; font-family: var(--sans); font-size: 11px; letter-spacing: .04em; text-transform: none; color: var(--texto-5); }
+.cv-par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 380px) { .cv-par { grid-template-columns: 1fr; } }
+.cv-campo { gap: 6px; min-width: 0; }
+.cv-campo > span { font-size: 10px; letter-spacing: .16em; }
+.cv-campo small { font-size: 12px; line-height: 1.5; color: var(--texto-4); }
+.cv-entrada { display: flex; align-items: center; background: var(--branco, #fff); border: 1px solid var(--linha); border-radius: var(--r-sm, 12px); transition: border-color .2s, box-shadow .2s; min-width: 0; }
+.cv-entrada:focus-within { border-color: var(--petroleo); box-shadow: 0 0 0 4px rgba(18,59,71,.08); }
+.cv-entrada .input { border: none; box-shadow: none; background: transparent; min-height: 42px; padding: 9px 10px; font-size: 15px; min-width: 0; flex: 1; font-feature-settings: 'tnum'; }
+.cv-entrada .input:focus { box-shadow: none; }
+.cv-pre, .cv-suf { font-weight: 500; font-size: 12px; color: var(--texto-4); flex: none; }
+.cv-pre { padding-left: 12px; } .cv-suf { padding-right: 12px; white-space: nowrap; }
+.cv-toggle { display: inline-flex; flex: none; margin: 4px; padding: 3px; gap: 2px; background: var(--papel-claro); border-radius: 999px; border: 1px solid var(--linha-fina); }
+.cv-toggle button { border: none; background: none; border-radius: 999px; padding: 6px 10px; font-size: 11.5px; font-weight: 600; color: var(--texto-4); cursor: pointer; font-family: var(--sans); white-space: nowrap; }
+.cv-toggle button.on { background: var(--petroleo); color: var(--papel); }
+
+.cv-projs { display: flex; flex-direction: column; gap: 10px; }
+.cv-projs:empty { display: none; }
+.cv-proj { border: 1px solid var(--linha-suave); background: #fff; border-radius: var(--r-md, 20px); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cv-proj-topo { display: flex; gap: 8px; align-items: center; }
+.cv-proj-topo .input { min-height: 40px; padding: 8px 12px; font-size: 15px; font-weight: 500; }
+.cv-proj-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cv-proj-grade label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cv-proj-grade label > span { font-size: 9.5px; font-weight: 500; letter-spacing: .14em; color: var(--texto-4); text-transform: uppercase; }
+.cv-proj-grade .input { min-height: 38px; padding: 7px 10px; font-size: 14px; }
+.cv-proj-grade select.input { padding-right: 30px; background-position: right 10px center; }
+.cv-x { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid transparent; background: none; font-size: 20px; line-height: 1; color: var(--texto-4); cursor: pointer; }
+.cv-x:hover { border-color: var(--linha); color: var(--erro); }
+.cv-add { align-self: flex-start; min-height: 40px; font-size: 11px; }
+.cv-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; color: var(--texto-2); cursor: pointer; margin-top: 6px; }
+.cv-check input { accent-color: var(--petroleo); width: 16px; height: 16px; margin-top: 2px; flex: none; }
+.cv-limpar { align-self: flex-start; font-size: 13px; color: var(--texto-4); }
+
+.cv-res { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.cv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1500px) { .cv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cv-kpi { background: var(--papel-claro); border: 1px solid rgba(18,59,71,.09); border-radius: var(--r-md, 20px); padding: 14px 16px; box-shadow: var(--sombra-1); min-width: 0; }
+.cv-kpi .r { font-size: 9.5px; font-weight: 500; letter-spacing: .16em; color: var(--texto-4); }
+.cv-kpi .v { font-family: var(--serif); font-size: clamp(20px, 2.2vw, 26px); color: var(--petroleo); margin: 6px 0 4px; line-height: 1.1; font-feature-settings: 'tnum'; }
+.cv-kpi .s { font-size: 12px; line-height: 1.45; color: var(--texto-3); }
+.cv-kpi.escuro { background: var(--petroleo); border-color: var(--petroleo); }
+.cv-kpi.escuro .r { color: var(--cobre-claro); } .cv-kpi.escuro .v { color: var(--papel); } .cv-kpi.escuro .s { color: rgba(242,237,228,.75); }
+
+.cv-graf { padding: clamp(16px, 2.6vw, 24px); border-radius: var(--r-lg, 28px); box-shadow: var(--sombra-1); }
+.cv-graf-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 8px; }
+.cv-graf-t { font-family: var(--serif); font-size: 22px; color: var(--petroleo); }
+.cv-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--texto-3); }
+.cv-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.cv-legenda i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--petroleo); }
+.cv-legenda i.l-sem { border-top: 2px dashed var(--texto-5); }
+.cv-legenda i.l-faixa { height: 9px; border: none; background: rgba(18,59,71,.13); border-radius: 2px; }
+.cv-legenda i.l-fire { border-top: 2px dashed var(--cobre); }
+.cv-svg { position: relative; }
+.cv-svg svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.g-grade { stroke: var(--linha-fina); stroke-width: 1; }
+.g-eixo { font: 500 11px var(--sans); fill: var(--texto-4); font-feature-settings: 'tnum'; }
+.g-rot { font: 500 11px var(--sans); fill: var(--texto-4); }
+.g-rot.cobre { fill: #9A6A33; }
+.g-area { fill: rgba(18,59,71,.10); }
+.g-faixa { fill: rgba(18,59,71,.08); }
+.g-linha { fill: none; stroke: var(--petroleo); stroke-width: 2.4; stroke-linejoin: round; }
+.g-sem { fill: none; stroke: var(--texto-5); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.g-fire { stroke: var(--cobre); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.g-indep { stroke: var(--linha); stroke-width: 1.2; stroke-dasharray: 2 3; }
+.g-alc { fill: var(--cobre); stroke: #fff; stroke-width: 2; }
+.g-proj circle { stroke: #fff; stroke-width: 2; }
+.g-proj.saida circle { fill: var(--cobre); } .g-proj.entrada circle { fill: #2F6B4C; }
+.g-proj line { stroke: var(--linha); stroke-width: 1; }
+.g-proj text { font: 600 11px var(--sans); fill: var(--texto-2); paint-order: stroke; stroke: var(--papel-claro); stroke-width: 4px; }
+.g-cursor { stroke: var(--petroleo); stroke-width: 1; opacity: .35; }
+.cv-tip { position: absolute; top: 8px; background: var(--petroleo-escuro); color: var(--papel); border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.55; pointer-events: none; box-shadow: 0 10px 24px -12px rgba(0,0,0,.5); min-width: 180px; }
+.cv-tip b { color: #fff; }
+.cv-premissa { font-size: 12.5px; line-height: 1.6; color: var(--texto-3); margin-top: 10px; }
+.cv-avisos { margin: 10px 0 0; padding: 12px 14px 12px 30px; background: #FFF6E2; border: 1px solid #EBD3A4; border-radius: 14px; font-size: 13px; line-height: 1.55; color: #4E3613; }
+
+.cv-baixar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; border-radius: var(--r-lg, 28px); padding: 22px 26px; }
+.cv-baixar-t { font-family: var(--serif); font-size: 19px; color: var(--papel); }
+.cv-baixar .btn { padding: 0 24px; min-height: 46px; }
+.cv-baixar .btn:disabled { opacity: .6; cursor: wait; }
+.cv-baixar .ext-status { flex-basis: 100%; margin-top: 0; }
+
+.cv-tabela { padding: 6px 22px; border-radius: var(--r-lg, 28px); }
+.cv-tabela-bt { background: none; border: none; padding: 14px 0; font: 600 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--petroleo); cursor: pointer; }
+.cv-tab-scroll { overflow-x: auto; margin: 0 -22px 14px; padding: 0 22px; }
+.cv-tab { width: 100%; border-collapse: collapse; font-size: 13px; font-feature-settings: 'tnum'; }
+.cv-tab th { font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-4); text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.cv-tab td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--linha-fina); color: var(--texto-2); white-space: nowrap; }
+.cv-tab th:first-child, .cv-tab td:first-child { text-align: left; padding-left: 0; }
+.cv-tab td b { color: var(--petroleo); font-weight: 600; }
