@@ -7,10 +7,13 @@
 //                    − renda (depois da independência)
 //                    ± projetos de vida (saídas e entradas)
 //  A taxa é a que o Vitor combinar com o cliente: a ferramenta não
-//  desconta inflação nem imposto por conta própria.
+//  desconta inflação por conta própria. Custos e IR são opcionais e
+//  saem do rendimento: taxa líquida = taxa × (1 − custos).
 //  Patrimônio necessário na independência:
-//    · viver de renda:  renda ÷ taxa do mês (o patrimônio não diminui)
+//    · viver de renda:  renda ÷ taxa do mês (o patrimônio não diminui),
+//                       ou renda anual ÷ taxa de saque, se informada
 //    · consumir até X:  valor presente da renda até a idade X
+//                       + herança desejada trazida a valor presente
 //  Sem DOM: pode ser testado sozinho.
 // ─────────────────────────────────────────────────────────────
 window.VHG_CURVA_CALC = (function () {
@@ -27,11 +30,15 @@ window.VHG_CURVA_CALC = (function () {
   }
   function n0(v, padrao) { var x = num(v); return isFinite(x) ? x : (padrao || 0); }
 
-  function taxaAnualDe(e, deltaPP) {
+  // Taxa bruta ao ano (como foi digitada, mais o desvio do cenário)
+  function taxaBrutaDe(e, deltaPP) {
     var t = n0(e.taxa) / 100;
     var anual = e.taxaTipo === "mensal" ? Math.pow(1 + t, 12) - 1 : t;
     return anual + (deltaPP || 0) / 100;
   }
+  function custosDe(e) { return Math.min(0.9, Math.max(0, n0(e.custos) / 100)); }
+  // Taxa usada na projeção: a bruta menos custos e IR sobre o rendimento
+  function taxaAnualDe(e, deltaPP) { return taxaBrutaDe(e, deltaPP) * (1 - custosDe(e)); }
   function mensal(anual) { return Math.pow(1 + anual, 1 / 12) - 1; }
 
   function mesesDoPeriodo(e) {
@@ -64,31 +71,51 @@ window.VHG_CURVA_CALC = (function () {
     var evs = opcoes.semProjetos ? [] : eventos(e), porMes = {};
     evs.forEach(function (ev) { porMes[ev.mes] = (porMes[ev.mes] || 0) + ev.valor; });
 
-    var P = Math.max(0, n0(e.patrimonio)), investido = P, juros = 0, retirado = 0, projetos = 0, esgotou = null;
-    var serie = [{ m: 0, idade: idade, p: P, investido: investido, juros: 0 }];
+    var P = Math.max(0, n0(e.patrimonio)), investido = P, juros = 0, retirado = 0, projetos = 0, aportado = 0, esgotou = null;
+    var serie = [{ m: 0, idade: idade, p: P, investido: investido, juros: 0, aportado: 0, retirado: 0, projetos: 0, renda: false }];
     for (var m = 1; m <= N; m++) {
       var idM = idade + m / 12;
       var j = P * r; P += j; juros += j;
       var acumulando = !temIndep || idM <= indep + 1e-9;
-      if (acumulando) { var a = aporte0 * Math.pow(1 + g, Math.floor((m - 1) / 12)); P += a; investido += a; }
-      else if (renda) { P -= renda; retirado += renda; }
+      if (acumulando) { var a = aporte0 * Math.pow(1 + g, Math.floor((m - 1) / 12)); P += a; investido += a; aportado += a; }
+      else if (renda) { var saque = Math.min(renda, Math.max(0, P)); P -= saque; retirado += saque; if (saque < renda && esgotou === null) esgotou = m; }
       if (porMes[m]) { P += porMes[m]; projetos += porMes[m]; }
       if (P < 0) { if (esgotou === null) esgotou = m; P = 0; }
-      serie.push({ m: m, idade: idM, p: P, investido: investido, juros: juros });
+      serie.push({ m: m, idade: idM, p: P, investido: investido, juros: juros, aportado: aportado, retirado: retirado, projetos: projetos, renda: !acumulando });
     }
-    return { serie: serie, final: P, investido: investido, juros: juros, retirado: retirado, projetos: projetos, esgotou: esgotou, taxaAnual: taxaAnualDe(e, opcoes.deltaPP), meses: N };
+    return { serie: serie, final: P, investido: investido, aportado: aportado, juros: juros, retirado: retirado, projetos: projetos, esgotou: esgotou, taxaAnual: taxaAnualDe(e, opcoes.deltaPP), meses: N };
   }
 
-  function numeroFire(e) {
+  // Patrimônio necessário na independência. modo: "renda" ou "consumir"
+  // (sem modo, usa o escolhido na tela)
+  function numeroFire(e, modo) {
     var renda = n0(e.renda), r = mensal(taxaAnualDe(e));
+    modo = modo || e.modo;
     if (!(renda > 0)) return null;
+    if (modo === "consumir") {
+      var indep = num(e.independencia), ate = num(e.ateIdade);
+      if (!isFinite(indep) || !isFinite(ate) || ate <= indep) return null;
+      var n = Math.round((ate - indep) * 12), heranca = Math.max(0, n0(e.heranca));
+      return (r > 0 ? renda * (1 - Math.pow(1 + r, -n)) / r : renda * n) + heranca / Math.pow(1 + r, n);
+    }
+    var saque = n0(e.taxaSaque) / 100;
+    if (saque > 0) return renda * 12 / saque;
+    return r > 0 ? renda / r : null;
+  }
+
+  // Renda por mês que um patrimônio P sustenta na independência
+  function rendaQueSustenta(e, P) {
+    var r = mensal(taxaAnualDe(e));
+    if (!(P > 0)) return 0;
     if (e.modo === "consumir") {
       var indep = num(e.independencia), ate = num(e.ateIdade);
       if (!isFinite(indep) || !isFinite(ate) || ate <= indep) return null;
-      var n = Math.round((ate - indep) * 12);
-      return r > 0 ? renda * (1 - Math.pow(1 + r, -n)) / r : renda * n;
+      var n = Math.round((ate - indep) * 12), heranca = Math.max(0, n0(e.heranca));
+      var resto = Math.max(0, P - heranca / Math.pow(1 + r, n));
+      return r > 0 ? resto * r / (1 - Math.pow(1 + r, -n)) : resto / n;
     }
-    return r > 0 ? renda / r : null;
+    var saque = n0(e.taxaSaque) / 100;
+    return saque > 0 ? P * saque / 12 : P * r;
   }
 
   // Primeiro mês em que o patrimônio alcança o alvo (ou null)
@@ -133,6 +160,25 @@ window.VHG_CURVA_CALC = (function () {
       r.naIndependencia = base.serie[Math.min(mI, base.serie.length - 1)];
       r.independenciaForaDoPeriodo = mI > base.meses;
       r.aporteNecessario = fire ? aporteNecessario(e, fire) : null;
+      r.prazo = indep - idade;
+      // até a independência, com o aporte de hoje
+      var ate = base.serie[Math.min(mI, base.serie.length - 1)];
+      r.aportadoAte = ate.aportado; r.jurosAte = ate.juros;
+      r.rendaPossivel = rendaQueSustenta(e, r.naIndependencia.p);
+      // curva com o aporte necessário, quando ele é maior que o de hoje
+      var ap = r.aporteNecessario, hoje = n0(e.aporte);
+      if (ap !== null && ap !== undefined && ap - hoje > Math.max(1, hoje * 0.01)) {
+        r.plano = simular(e, { aporte: ap });
+        var pp = r.plano.serie[Math.min(mI, r.plano.serie.length - 1)];
+        r.planoAportado = pp.aportado; r.planoJuros = pp.juros;
+      }
+    }
+    if (fire) {
+      var renda = n0(e.renda);
+      r.progresso = Math.max(0, n0(e.patrimonio)) / fire;
+      r.multiplo = fire / (renda * 12);
+      r.saquePrimeiroAno = renda * 12 / fire;
+      r.outroModo = numeroFire(Object.assign({}, e, { ateIdade: isFinite(num(e.ateIdade)) ? e.ateIdade : "90" }), e.modo === "consumir" ? "renda" : "consumir");
     }
     return r;
   }
@@ -140,11 +186,15 @@ window.VHG_CURVA_CALC = (function () {
   // Resumo ano a ano (último mês de cada ano da simulação)
   function anual(sim) {
     var out = [], s = sim.serie, ant = s[0];
-    for (var i = 12; i < s.length; i += 12) { out.push(linha(s[i], ant)); ant = s[i]; }
-    if ((s.length - 1) % 12) out.push(linha(s[s.length - 1], ant));
-    function linha(x, a) { return { m: x.m, idade: x.idade, p: x.p, investido: x.investido, juros: x.juros, jurosNoAno: x.juros - a.juros }; }
+    for (var i = 12; i < s.length; i += 12) { out.push(linha(s[i], ant, s.slice(i - 11, i + 1))); ant = s[i]; }
+    if ((s.length - 1) % 12) out.push(linha(s[s.length - 1], ant, s.slice(ant.m + 1)));
+    function linha(x, a, meses) {
+      return { m: x.m, idade: x.idade, inicial: a.p, p: x.p, investido: x.investido, juros: x.juros, jurosNoAno: x.juros - a.juros,
+        aportes: x.aportado - a.aportado, saques: x.retirado - a.retirado, projetos: x.projetos - a.projetos,
+        renda: meses.some(function (q) { return q.renda; }), inicioRenda: !a.renda && meses.some(function (q) { return q.renda; }) };
+    }
     return out;
   }
 
-  return { num: num, simular: simular, resultado: resultado, anual: anual, numeroFire: numeroFire, taxaAnualDe: taxaAnualDe, eventos: eventos };
+  return { num: num, simular: simular, resultado: resultado, anual: anual, numeroFire: numeroFire, rendaQueSustenta: rendaQueSustenta, taxaAnualDe: taxaAnualDe, taxaBrutaDe: taxaBrutaDe, custosDe: custosDe, eventos: eventos };
 })();

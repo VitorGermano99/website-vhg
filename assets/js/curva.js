@@ -28,9 +28,9 @@ window.VHG_CURVA = (function () {
 
   function padrao() {
     return { nome: "", idade: "30", patrimonio: "100.000", aporte: "2.000", reajuste: "", taxa: "6", taxaTipo: "anual",
-      periodo: "40", periodoTipo: "anos", independencia: "60", renda: "10.000", modo: "renda", ateIdade: "90", cenarios: true, projetos: [] };
+      periodo: "40", periodoTipo: "anos", independencia: "60", renda: "10.000", modo: "renda", ateIdade: "90", custos: "", taxaSaque: "", heranca: "", cenarios: true, projetos: [] };
   }
-  var el, estado = padrao(), ultimo = null, tabelaAberta = false, GW = 760, GH = 360;
+  var el, estado = padrao(), ultimo = null, tabelaAberta = false, comoAberto = false, GW = 760, GH = 360;
 
   function carregar() {
     try { var r = JSON.parse(localStorage.getItem(CHAVE) || "null"); if (r && Array.isArray(r.projetos)) return Object.assign(padrao(), r); } catch (e) { }
@@ -89,12 +89,15 @@ window.VHG_CURVA = (function () {
         '<div class="cv-sec">Acumulação</div>' +
         '<div class="cv-par">' + campo("aporte", "Aporte por mês", { pre: "R$" }) + campo("reajuste", "Reajuste do aporte", { suf: "% a.a.", opc: true, ph: "0" }) + '</div>' +
         campo("taxa", "Taxa de juros", { suf: "%", toggle: toggle("taxaTipo", [["anual", "ao ano"], ["mensal", "ao mês"]]) }) +
+        campo("custos", "Custos e IR sobre o rendimento", { suf: "%", opc: true, ph: "0", dica: "Sai do rendimento antes da projeção. 15% aproxima o IR da renda fixa de longo prazo." }) +
         campo("periodo", "Período da análise", { toggle: toggle("periodoTipo", [["anos", "anos"], ["meses", "meses"]]) }) +
         '<div class="cv-sec">Independência <i>(opcional)</i></div>' +
         '<div class="cv-par">' + campo("independencia", "Parar de aportar aos", { suf: "anos", ph: "60" }) + campo("renda", "Renda desejada por mês", { pre: "R$" }) + '</div>' +
         '<div class="campo cv-campo"><span>Na independência</span><div class="cv-modo">' + toggle("modo", [["renda", "Viver só da renda"], ["consumir", "Consumir o patrimônio"]]) + '</div>' +
           '<small>' + (estado.modo === "consumir" ? "O patrimônio é usado aos poucos e acaba na idade abaixo." : "Vive só dos rendimentos: o patrimônio não diminui (renda perpétua).") + '</small></div>' +
-        (estado.modo === "consumir" ? campo("ateIdade", "Consumir até os", { suf: "anos", ph: "90" }) : "") +
+        (estado.modo === "consumir"
+          ? '<div class="cv-par">' + campo("ateIdade", "Consumir até os", { suf: "anos", ph: "90" }) + campo("heranca", "Deixar de herança", { pre: "R$", opc: true, ph: "0" }) + '</div>'
+          : campo("taxaSaque", "Taxa de saque", { suf: "% a.a.", opc: true, ph: "todo o rendimento", dica: "Quanto do patrimônio sai por ano para a renda. 4% é a regra clássica do FIRE; vazio usa todo o rendimento da carteira." })) +
         '<div class="cv-sec">Projetos de vida</div>' +
         '<div class="cv-projs" id="cv-projs">' + estado.projetos.map(linhaProjeto).join("") + '</div>' +
         '<button type="button" class="btn btn-linha cv-add" data-add>+ ADICIONAR PROJETO</button>' +
@@ -144,7 +147,9 @@ window.VHG_CURVA = (function () {
   function resultados(r) {
     var b = r.base, ks = kpis(r);
     var taxaA = b.taxaAnual;
-    var premissa = "Taxa de " + pct(taxaA) + " ao ano (" + pct(Math.pow(1 + taxaA, 1 / 12) - 1, 3) + " ao mês), constante em todo o período.";
+    var custos = K.custosDe(estado);
+    var premissa = "Taxa de " + pct(taxaA) + " ao ano (" + pct(Math.pow(1 + taxaA, 1 / 12) - 1, 3) + " ao mês)" +
+      (custos ? ", já sem " + pct(custos, 0) + " de custos e IR sobre os " + pct(K.taxaBrutaDe(estado)) + " brutos" : "") + ", constante em todo o período.";
     if (K.num(estado.renda) > 0 && !r.fire && estado.modo === "consumir") premissa += " Para calcular o patrimônio necessário, informe a idade em que para de aportar e até quando consumir.";
     var avisos = [];
     if (b.esgotou) avisos.push("O patrimônio acaba aos " + idadeTxt(K.num(estado.idade) + b.esgotou / 12) + ". Reduza a renda, aumente o aporte ou adie a independência.");
@@ -154,7 +159,7 @@ window.VHG_CURVA = (function () {
     }
     return '<div class="cv-kpis">' + ks.map(function (k) {
       return '<div class="cv-kpi' + (k[3] ? " escuro" : "") + '"><div class="r">' + k[0] + '</div><div class="v">' + k[1] + '</div><div class="s">' + k[2] + '</div></div>';
-    }).join("") + '</div>' +
+    }).join("") + '</div>' + plano(r) +
       '<div class="card cv-graf"><div class="cv-graf-topo"><div><div class="eyebrow" style="margin-bottom:6px">PROJEÇÃO</div><div class="cv-graf-t">Evolução do patrimônio</div></div>' +
       '<div class="cv-legenda">' + legenda(r) + '</div></div>' +
       '<div class="cv-svg" id="cv-svg">' + grafico(r, GW, GH) + '<div class="cv-tip" id="cv-tip" hidden></div></div>' +
@@ -163,11 +168,80 @@ window.VHG_CURVA = (function () {
       '<div class="card-escuro cv-baixar"><div><div class="eyebrow cobre" style="margin-bottom:6px">' + (publico ? "SUA SIMULAÇÃO" : "PARA O CLIENTE") + '</div><div class="cv-baixar-t">PDF com a curva, os números e as premissas</div></div>' +
       '<div class="cv-baixar-bts"><button type="button" class="btn btn-cobre" data-pdf>BAIXAR PDF</button>' + (enviarFn ? '<button type="button" class="btn btn-linha-clara" data-enviar>ENVIAR AO CLIENTE</button>' : "") + '</div><div class="ext-status" data-status role="status"></div></div>' +
       '<div class="card cv-tabela"><button type="button" class="cv-tabela-bt" data-tabela aria-expanded="' + tabelaAberta + '">' + (tabelaAberta ? "Esconder" : "Ver") + ' a tabela ano a ano</button>' +
-      (tabelaAberta ? tabela(r) : "") + '</div>';
+      (tabelaAberta ? tabela(r) : "") + '</div>' + comoFunciona();
+  }
+
+  // ── O plano em uma frase e os números de apoio ───────────────
+  function frase(r) {
+    var renda = K.num(estado.renda), indep = fmtCampo(estado.independencia), consumir = estado.modo === "consumir";
+    if (!r.fire || !r.naIndependencia || r.independenciaForaDoPeriodo) return "";
+    var t = "Para ter " + brl(renda) + " por mês a partir dos " + indep + " anos" +
+      (consumir ? ", consumindo o patrimônio até os " + fmtCampo(estado.ateIdade) + (K.num(estado.heranca) > 0 ? " e deixando " + curto(K.num(estado.heranca)) + " de herança" : "") : " sem consumir o patrimônio") +
+      ", " + (publico ? "você precisa" : "é preciso") + " juntar <b>" + curto(r.fire) + "</b>. ";
+    var tem = r.naIndependencia.p, ap = K.num(estado.aporte) || 0;
+    t += "Com " + (ap ? brl(ap) + " por mês" : "o patrimônio de hoje, sem aportes") + ", o patrimônio chega a " + curto(tem) + " aos " + indep + " anos";
+    if (tem >= r.fire) t += ", <b>acima do necessário</b>" + (r.alcanca ? ": dá para parar aos " + idadeTxt(r.alcanca.idade) : "") + ".";
+    else {
+      t += ", e faltam " + curto(r.fire - tem) + ".";
+      if (r.aporteNecessario) t += " Para chegar lá, o aporte precisa ser de <b>" + brl(r.aporteNecessario) + " por mês</b>" + (ap ? " (" + brl(r.aporteNecessario - ap) + " a mais)" : "") + ".";
+      if (r.alcanca) t += " Mantendo o aporte de hoje, o necessário chega aos " + idadeTxt(r.alcanca.idade) + ".";
+    }
+    return t;
+  }
+  function detalhes(r) {
+    var out = [], idade = K.num(estado.idade), indep = fmtCampo(estado.independencia), consumir = estado.modo === "consumir";
+    if (r.prazo !== undefined) out.push(["Prazo de acumulação", idadeTxt(r.prazo).replace(" anos", " anos"), "Dos " + fmtCampo(estado.idade) + " aos " + indep + " anos"]);
+    if (r.fire) out.push(["Você já tem", pct(Math.min(r.progresso, 9.99), 0), "do patrimônio necessário", Math.min(1, r.progresso)]);
+    if (r.rendaPossivel !== undefined && r.rendaPossivel !== null) out.push(["Renda com o aporte de hoje", brl(r.rendaPossivel) + "/mês", "A partir dos " + indep + (consumir ? ", até os " + fmtCampo(estado.ateIdade) : ", sem consumir o patrimônio")]);
+    if (r.aportadoAte !== undefined) out.push(["Total aportado até os " + indep, curto(r.aportadoAte), "Com o aporte de hoje" + (K.num(estado.reajuste) ? " e o reajuste" : "")]);
+    if (r.jurosAte !== undefined) out.push(["Juros até os " + indep, curto(r.jurosAte), "Rendimento sobre o patrimônio e os aportes"]);
+    if (r.fire) {
+      out.push(["Múltiplo da renda", r.multiplo.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "×", "Patrimônio necessário ÷ renda de um ano"]);
+      out.push(["Taxa de saque", pct(r.saquePrimeiroAno, 1) + " ao ano", "Renda de um ano ÷ patrimônio necessário"]);
+      if (r.outroModo) {
+        var dif = r.outroModo / r.fire - 1;
+        out.push([consumir ? "Se fosse renda perpétua" : "Se consumisse até os " + fmtCampo(K.num(estado.ateIdade) > K.num(estado.independencia) ? estado.ateIdade : "90"), curto(r.outroModo), pct(Math.abs(dif), 0) + (dif >= 0 ? " a mais" : " a menos") + " de patrimônio"]);
+      }
+    }
+    if (r.plano) out.push(["Com o aporte necessário", curto(r.planoAportado), "Aportados até os " + indep + ", com " + curto(r.planoJuros) + " de juros"]);
+    return out;
+  }
+  function plano(r) {
+    var f = frase(r), ds = detalhes(r);
+    if (!f && !ds.length) return "";
+    return '<div class="card cv-plano">' + (f ? '<div class="eyebrow" style="margin-bottom:8px">' + (publico ? "O SEU PLANO EM UMA FRASE" : "O PLANO EM UMA FRASE") + '</div><p class="cv-frase">' + f + "</p>" : "") +
+      (ds.length ? '<div class="cv-det">' + ds.map(function (d) {
+        return '<div><div class="r">' + esc(d[0]) + '</div><div class="v">' + d[1] + '</div>' + (d[3] !== undefined ? '<div class="cv-barra"><i style="width:' + (d[3] * 100).toFixed(1) + '%"></i></div>' : "") + '<div class="s">' + esc(d[2]) + "</div></div>";
+      }).join("") + "</div>" : "") + "</div>";
+  }
+
+  // ── Como funciona o cálculo ──────────────────────────────────
+  function comoFunciona() {
+    return '<div class="card cv-como"><button type="button" class="cv-tabela-bt" data-como aria-expanded="' + comoAberto + '">Como funciona o cálculo</button>' +
+      (comoAberto ? '<div class="cv-como-tx">' +
+        "<h4>Duas formas de viver do patrimônio</h4>" +
+        "<p><b>Viver só da renda (renda perpétua).</b> Você saca só o que o patrimônio rende, e ele fica intacto: pode virar herança. É o FIRE clássico.</p>" +
+        '<p class="cv-form-f">Patrimônio necessário = renda por mês ÷ taxa do mês<br>ou, com taxa de saque: renda de um ano ÷ taxa de saque</p>' +
+        "<p><b>Consumir o patrimônio.</b> Você gasta o principal aos poucos, até uma idade escolhida, terminando com zero ou com a herança que quiser deixar. Exige bem menos dinheiro. É a mesma conta de valor presente usada em planos de previdência.</p>" +
+        '<p class="cv-form-f">Patrimônio necessário = renda × [1 − (1 + i)<sup>−n</sup>] ÷ i + herança ÷ (1 + i)<sup>n</sup><br><small>i = taxa do mês · n = meses de renda</small></p>' +
+        "<h4>De onde sai o aporte necessário</h4>" +
+        "<p>Com o patrimônio necessário definido, a calculadora faz a conta ao contrário: quanto guardar por mês, a partir do que você já tem, para chegar lá na idade em que quer parar. Os aportes entram no fim de cada mês e sobem com o reajuste, se você informar um.</p>" +
+        "<h4>Taxa de saque e a regra dos 4%</h4>" +
+        "<p>Um estudo da Universidade de Trinity (1998) mostrou que uma carteira diversificada aguentou saques de 4% ao ano por 30 anos na grande maioria dos cenários. Daí vem o múltiplo de 25 vezes a renda de um ano. Para o Brasil, muitos planejadores usam de 3% a 3,5%, mais conservador. Se a taxa de saque for menor que o rendimento, o patrimônio continua crescendo mesmo com os saques.</p>" +
+        "<h4>Custos e imposto</h4>" +
+        "<p>O campo de custos e IR tira uma porcentagem do rendimento antes da projeção: taxa usada = taxa × (1 − custos). É uma média: o imposto de verdade depende do produto, do prazo e de quando o dinheiro é resgatado.</p>" +
+        "<h4>O que a simulação não considera</h4>" +
+        "<ul><li><b>Inflação.</b> Os valores não são corrigidos. Para ver tudo em dinheiro de hoje, use uma taxa já descontada da inflação.</li>" +
+        "<li><b>Oscilações do mercado.</b> A taxa é constante. Uma queda forte logo no começo dos saques pesa mais do que a mesma queda dez anos depois.</li>" +
+        "<li><b>Outras rendas.</b> Se você terá INSS, aluguel ou previdência, desconte da renda desejada antes de digitar.</li>" +
+        "<li><b>Gastos que mudam com a idade.</b> Saúde costuma pesar mais no fim; viagens, no começo. Use os projetos de vida para isso.</li></ul>" +
+        "<p>Use o resultado como um alvo, não como uma promessa. Revisar as premissas uma vez por ano vale mais do que acertar a terceira casa decimal hoje.</p>" +
+      "</div>" : "") + "</div>";
   }
 
   function legenda(r) {
     var it = ['<span><i class="l-base"></i>Patrimônio</span>'];
+    if (r.plano) it.push('<span><i class="l-plano"></i>Com o aporte necessário</span>');
     if (r.semProjetos) it.push('<span><i class="l-sem"></i>Sem os projetos</span>');
     if (r.conservador) it.push('<span><i class="l-faixa"></i>Cenários ±2 p.p.</span>');
     if (r.fire) it.push('<span><i class="l-fire"></i>Necessário</span>');
@@ -175,10 +249,13 @@ window.VHG_CURVA = (function () {
   }
 
   function tabela(r) {
-    var linhas = K.anual(r.base);
-    return '<div class="cv-tab-scroll"><table class="cv-tab"><thead><tr><th>Idade</th><th>Patrimônio</th><th>Investido</th><th>Juros no ano</th><th>Juros acumulados</th></tr></thead><tbody>' +
-      linhas.map(function (l) { return "<tr><td>" + idadeTxt(l.idade) + "</td><td><b>" + brl(l.p) + "</b></td><td>" + brl(l.investido) + "</td><td>" + brl(l.jurosNoAno) + "</td><td>" + brl(l.juros) + "</td></tr>"; }).join("") +
-      "</tbody></table></div>";
+    var linhas = K.anual(r.base), proj = r.eventos.length > 0;
+    return '<div class="cv-tab-scroll"><table class="cv-tab"><thead><tr><th>Idade</th><th>Saldo inicial</th><th>Aportes</th><th>Saques</th>' + (proj ? "<th>Projetos</th>" : "") + '<th>Rendimento</th><th>Saldo final</th></tr></thead><tbody>' +
+      linhas.map(function (l) {
+        return '<tr class="' + (l.renda ? "renda" : "") + (l.inicioRenda ? " inicio" : "") + '"><td>' + idadeTxt(l.idade) + "</td><td>" + brl(l.inicial) + "</td><td>" + (l.aportes ? brl(l.aportes) : "—") + "</td><td>" + (l.saques ? brl(-l.saques) : "—") + "</td>" +
+          (proj ? "<td>" + (l.projetos ? brl(l.projetos) : "—") + "</td>" : "") + "<td>" + brl(l.jurosNoAno) + "</td><td><b>" + brl(l.p) + "</b></td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<p class="cv-tab-nota">As linhas em destaque são os anos em que a renda já está sendo sacada' + (K.num(estado.renda) > 0 ? "" : " (informe a renda desejada para vê-los)") + ".</p>";
   }
 
   // ── Gráfico (SVG próprio) ───────────────────────────────────
@@ -193,7 +270,7 @@ window.VHG_CURVA = (function () {
     var s = r.base.serie, x0 = s[0].idade, x1 = s[s.length - 1].idade || x0 + 1;
     var max = 0;
     // a escala segue a curva principal; os cenários são cortados no topo
-    [r.base, r.semProjetos].forEach(function (x) { if (x) x.serie.forEach(function (p) { if (p.p > max) max = p.p; }); });
+    [r.base, r.semProjetos, r.plano].forEach(function (x) { if (x) x.serie.forEach(function (p) { if (p.p > max) max = p.p; }); });
     if (r.fire && r.fire < max * 3) max = Math.max(max, r.fire);
     var esc_ = escalaNice(max * 1.04);
     return {
@@ -228,7 +305,7 @@ window.VHG_CURVA = (function () {
     if (isFinite(indep) && indep > g.x0 && indep < g.x1) {
       var xi = g.X(indep).toFixed(1);
       out.push('<line x1="' + xi + '" x2="' + xi + '" y1="' + g.pad.t + '" y2="' + (H - g.pad.b) + '" class="g-indep"/>');
-      out.push('<text x="' + (+xi + 6) + '" y="' + (g.pad.t + 10) + '" class="g-rot">para de aportar</text>');
+      out.push('<text x="' + (+xi + 6) + '" y="' + (g.pad.t + 10) + '" class="g-rot">' + (K.num(estado.renda) > 0 ? "início da renda" : "para de aportar") + "</text>");
     }
     // faixa dos cenários
     if (r.conservador && r.otimista) {
@@ -241,6 +318,7 @@ window.VHG_CURVA = (function () {
     var d = caminho(s, g, passo);
     out.push('<path d="' + d + " L" + g.X(s[s.length - 1].idade).toFixed(1) + " " + g.Y(0).toFixed(1) + " L" + g.X(s[0].idade).toFixed(1) + " " + g.Y(0).toFixed(1) + 'Z" class="g-area"/>');
     if (r.semProjetos) out.push('<path d="' + caminho(r.semProjetos.serie, g, passo) + '" class="g-sem"/>');
+    if (r.plano) out.push('<path d="' + caminho(r.plano.serie, g, passo) + '" class="g-plano"/>');
     out.push('<path d="' + d + '" class="g-linha"/>');
     // patrimônio necessário
     if (r.fire && r.fire <= g.ymax) {
@@ -280,6 +358,7 @@ window.VHG_CURVA = (function () {
         cur.setAttribute("x1", x); cur.setAttribute("x2", x);
         tip.hidden = false;
         tip.innerHTML = "<b>" + idadeTxt(p.idade) + "</b><div>Patrimônio: <b>" + brl(p.p) + "</b></div>" +
+          (r.plano ? "<div>Com o aporte necessário: " + brl(r.plano.serie[m].p) + "</div>" : "") +
           (r.semProjetos ? "<div>Sem os projetos: " + brl(r.semProjetos.serie[m].p) + "</div>" : "") +
           (r.conservador ? "<div>Cenários: " + curto(r.conservador.serie[m].p) + " a " + curto(r.otimista.serie[m].p) + "</div>" : "") +
           "<div>Investido: " + brl(p.investido) + "</div><div>Juros: " + brl(p.juros) + "</div>";
@@ -293,6 +372,8 @@ window.VHG_CURVA = (function () {
     }
     var bt = el.querySelector("[data-tabela]");
     if (bt) bt.addEventListener("click", function () { tabelaAberta = !tabelaAberta; atualizar(); });
+    var como = el.querySelector("[data-como]");
+    if (como) como.addEventListener("click", function () { comoAberto = !comoAberto; atualizar(); });
     var pdfBt = el.querySelector("[data-pdf]");
     if (pdfBt) pdfBt.addEventListener("click", baixarPDF);
     var envBt = el.querySelector("[data-enviar]");
@@ -450,10 +531,11 @@ window.VHG_CURVA = (function () {
     var base = lin(r.base.serie, passo), area = base.concat([sc([g.X(r.base.serie[r.base.serie.length - 1].idade), g.Y(0)]), sc([g.X(r.base.serie[0].idade), g.Y(0)])]);
     doc.setGState(new doc.GState({ opacity: 0.16 })); fundo(PET); doc.lines(poli(area), area[0][0], area[0][1], [1, 1], "F", true); doc.setGState(new doc.GState({ opacity: 1 }));
     if (r.semProjetos) { var sp = lin(r.semProjetos.serie, passo); traco(T4); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1.2], 0); doc.lines(poli(sp), sp[0][0], sp[0][1]); doc.setLineDashPattern([], 0); }
+    if (r.plano) { var pl = lin(r.plano.serie, passo); traco(COB); doc.setLineWidth(0.45); doc.lines(poli(pl), pl[0][0], pl[0][1]); }
     traco(PET); doc.setLineWidth(0.6); doc.lines(poli(base), base[0][0], base[0][1]);
     if (r.fire && r.fire <= g.ymax) { var f0 = sc([g.pad.l, g.Y(r.fire)]); traco(COB); doc.setLineWidth(0.35); doc.setLineDashPattern([2, 1.4], 0); doc.line(f0[0], f0[1], gx + gw - g.pad.r, f0[1]); doc.setLineDashPattern([], 0); fonte(F.sans, 6.5); cor(COB); doc.text("necessário · " + curto(r.fire), f0[0] + 2, f0[1] - 1.5); }
     var indep = K.num(e.independencia);
-    if (isFinite(indep) && indep > g.x0 && indep < g.x1) { var i0 = sc([g.X(indep), g.pad.t]); traco(LIN); doc.setLineWidth(0.25); doc.setLineDashPattern([0.8, 1], 0); doc.line(i0[0], i0[1], i0[0], y + gh - g.pad.b); doc.setLineDashPattern([], 0); fonte(F.sans, 6); cor(T4); doc.text("para de aportar", i0[0] + 1.5, i0[1] + 3); }
+    if (isFinite(indep) && indep > g.x0 && indep < g.x1) { var i0 = sc([g.X(indep), g.pad.t]); traco(LIN); doc.setLineWidth(0.25); doc.setLineDashPattern([0.8, 1], 0); doc.line(i0[0], i0[1], i0[0], y + gh - g.pad.b); doc.setLineDashPattern([], 0); fonte(F.sans, 6); cor(T4); doc.text(K.num(e.renda) > 0 ? "início da renda" : "para de aportar", i0[0] + 1.5, i0[1] + 3); }
     var vistos = {};
     r.eventos.forEach(function (ev) {
       var k = (ev.projeto.nome || "") + "|" + ev.projeto.idade; if (vistos[k]) return; vistos[k] = 1;
@@ -467,6 +549,7 @@ window.VHG_CURVA = (function () {
     fonte(F.sans, 7); var lx = M;
     function leg(t, desenha) { desenha(lx, y); cor(T3); doc.text(t, lx + 7, y + 1); lx += doc.getTextWidth(t) + 14; }
     leg("Patrimônio", function (x, yy) { traco(PET); doc.setLineWidth(0.6); doc.line(x, yy, x + 5, yy); });
+    if (r.plano) leg("Com o aporte necessário", function (x, yy) { traco(COB); doc.setLineWidth(0.45); doc.line(x, yy, x + 5, yy); });
     if (r.semProjetos) leg("Sem os projetos", function (x, yy) { traco(T4); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1.2], 0); doc.line(x, yy, x + 5, yy); doc.setLineDashPattern([], 0); });
     if (r.conservador) leg("Cenários com 2 p.p. a menos e a mais", function (x, yy) { doc.setGState(new doc.GState({ opacity: 0.2 })); fundo(PET); doc.rect(x, yy - 1.5, 5, 3, "F"); doc.setGState(new doc.GState({ opacity: 1 })); });
     if (r.fire) leg("Patrimônio necessário", function (x, yy) { traco(COB); doc.setLineWidth(0.35); doc.setLineDashPattern([1.4, 1], 0); doc.line(x, yy, x + 5, yy); doc.setLineDashPattern([], 0); });
@@ -476,11 +559,12 @@ window.VHG_CURVA = (function () {
     var prem = [
       ["Idade hoje", fmtCampo(e.idade) + " anos"], ["Patrimônio investido hoje", brl(K.num(e.patrimonio) || 0)],
       ["Aporte mensal", brl(K.num(e.aporte) || 0) + (K.num(e.reajuste) ? ", reajustado " + fmtCampo(e.reajuste) + "% ao ano" : "")],
-      ["Taxa de juros", fmtCampo(e.taxa) + "% " + (e.taxaTipo === "mensal" ? "ao mês" : "ao ano")],
+      ["Taxa de juros", fmtCampo(e.taxa) + "% " + (e.taxaTipo === "mensal" ? "ao mês" : "ao ano") + (K.custosDe(e) ? ", menos " + fmtCampo(e.custos) + "% de custos e IR sobre o rendimento (" + pct(K.taxaAnualDe(e)) + " ao ano)" : "")],
       ["Período", fmtCampo(e.periodo) + " " + e.periodoTipo]
     ];
     if (isFinite(K.num(e.independencia))) prem.push(["Para de aportar aos", fmtCampo(e.independencia) + " anos"]);
-    if (r.fire) prem.push(["Renda desejada", brl(K.num(e.renda)) + " por mês, " + (e.modo === "consumir" ? "consumindo o patrimônio até os " + fmtCampo(e.ateIdade) + " anos" : "vivendo só da renda (o patrimônio não diminui)")]);
+    if (r.fire) prem.push(["Renda desejada", brl(K.num(e.renda)) + " por mês, " + (e.modo === "consumir" ? "consumindo o patrimônio até os " + fmtCampo(e.ateIdade) + " anos" + (K.num(e.heranca) > 0 ? " e deixando " + brl(K.num(e.heranca)) + " de herança" : "")
+      : "vivendo só da renda (o patrimônio não diminui)" + (K.num(e.taxaSaque) > 0 ? ", com taxa de saque de " + fmtCampo(e.taxaSaque) + "% ao ano" : ""))]);
     function tab(head, body, opts) {
       doc.autoTable(Object.assign({ head: [head], body: body, startY: y, margin: { left: M, right: M, top: 24, bottom: 22 }, theme: "plain",
         styles: { font: F.sans, fontSize: 8, textColor: T2, cellPadding: { top: 1.6, bottom: 1.6, left: 0, right: 2.5 }, lineColor: LIN2, lineWidth: { bottom: 0.2 } },
@@ -488,6 +572,14 @@ window.VHG_CURVA = (function () {
       y = doc.lastAutoTable.finalY + 8;
     }
     function titulo(t) { if (y > H - 50) { doc.addPage(); y = 28; } fonte(F.serif, 15); cor(PET); doc.text(t, M, y); y += 3; }
+    // o plano em uma frase e os números de apoio
+    var fr = frase(r).replace(/<[^>]+>/g, "");
+    if (fr) {
+      titulo("O plano em uma frase"); y += 3;
+      fonte(F.serif, 11.5); cor(PET2); var lf = doc.splitTextToSize(fr, CW); doc.text(lf, M, y, { lineHeightFactor: 1.45 }); y += lf.length * 11.5 * 0.3528 * 1.45 + 6;
+    }
+    var ds = detalhes(r);
+    if (ds.length) { titulo("Números do plano"); tab(["", "", ""], ds.map(function (d) { return [d[0], d[1], d[2]]; }), { showHead: false, columnStyles: { 0: { cellWidth: 52, textColor: T4 }, 1: { cellWidth: 38, textColor: PET2 }, 2: { textColor: T3, fontSize: 7.4 } } }); }
     titulo("Premissas");
     tab(["", ""], prem, { showHead: false, columnStyles: { 0: { cellWidth: 52, textColor: T4 }, 1: { textColor: PET2 } } });
     if (e.projetos.some(function (p) { return K.num(p.valor); })) {
@@ -497,8 +589,16 @@ window.VHG_CURVA = (function () {
       }), { columnStyles: { 3: { halign: "right", textColor: PET2 } }, didParseCell: function (h) { if (h.section === "head" && h.column.index === 3) h.cell.styles.halign = "right"; } });
     }
     titulo("Ano a ano");
-    tab(["IDADE", "PATRIMÔNIO", "INVESTIDO", "JUROS NO ANO", "JUROS ACUMULADOS"], K.anual(r.base).map(function (l) { return [idadeTxt(l.idade), brl(l.p), brl(l.investido), brl(l.jurosNoAno), brl(l.juros)]; }),
-      { columnStyles: { 1: { halign: "right", textColor: PET2 }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } }, didParseCell: function (h) { if (h.section === "head" && h.column.index > 0) h.cell.styles.halign = "right"; } });
+    var temProj = r.eventos.length > 0, linhasAno = K.anual(r.base);
+    var cab = ["IDADE", "SALDO INICIAL", "APORTES", "SAQUES"].concat(temProj ? ["PROJETOS"] : []).concat(["RENDIMENTO", "SALDO FINAL"]), ult = cab.length - 1;
+    tab(cab, linhasAno.map(function (l) {
+      return [idadeTxt(l.idade), brl(l.inicial), l.aportes ? brl(l.aportes) : "—", l.saques ? brl(-l.saques) : "—"].concat(temProj ? [l.projetos ? brl(l.projetos) : "—"] : []).concat([brl(l.jurosNoAno), brl(l.p)]);
+    }), { styles: { font: F.sans, fontSize: 7.2, textColor: T2, halign: "right", cellPadding: { top: 1.5, bottom: 1.5, left: 0, right: 2 }, lineColor: LIN2, lineWidth: { bottom: 0.2 } },
+      columnStyles: (function () { var c = { 0: { halign: "left" } }; c[ult] = { textColor: PET2 }; return c; })(),
+      didParseCell: function (h) {
+        if (h.section === "head") h.cell.styles.halign = h.column.index > 0 ? "right" : "left";
+        if (h.section === "body" && linhasAno[h.row.index].renda) h.cell.styles.fillColor = [249, 242, 233];
+      } });
 
     var total = doc.getNumberOfPages();
     for (var p = 1; p <= total; p++) {
