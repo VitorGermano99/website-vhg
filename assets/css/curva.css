@@ -127,5 +127,14 @@
 .cv-form-f small { font-size: 11.5px; color: var(--texto-4); }
 .cv-como { padding: 6px 22px; border-radius: var(--r-lg, 28px); }
 .g-cen { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; }
-.g-cen.otim { stroke: #2F6B4C; } .g-cen.cons { stroke: var(--texto-4); }
-.cv-legenda i.l-otim { border-top: 2px dashed #2F6B4C; } .cv-legenda i.l-cons { border-top: 2px dashed var(--texto-4); }
+.g-cen.otim { stroke: #2F6B4C; } .g-cen.cons { stroke: #A84A32; }
+.cv-legenda i.l-otim { border-top: 2px dashed #2F6B4C; } .cv-legenda i.l-cons { border-top: 2px dashed #A84A32; }
+/* zoom do gráfico */
+.cv-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -4px 0 10px; font-size: 12.5px; color: var(--texto-3); }
+.cv-zoom .input { width: 58px; min-height: 32px; padding: 4px 8px; font-size: 13px; text-align: center; }
+.cv-zoom-tudo { border: 1px solid var(--linha); background: #fff; border-radius: 999px; padding: 6px 14px; font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--petroleo); cursor: pointer; }
+.cv-zoom-tudo:hover { border-color: var(--petroleo); }
+.cv-zoom-dica { color: var(--texto-4); font-size: 12px; }
+@media (hover: none) { .cv-zoom-dica { display: none; } }
+.g-sel { fill: rgba(192,138,78,.16); stroke: var(--cobre); stroke-width: 1; }
+#cv-hover { cursor: crosshair; }

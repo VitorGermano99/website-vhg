@@ -31,6 +31,7 @@ window.VHG_CURVA = (function () {
       periodo: "40", periodoTipo: "anos", independencia: "60", renda: "10.000", modo: "renda", ateIdade: "90", custos: "", taxaSaque: "", heranca: "", cenarios: true, projetos: [] };
   }
   var el, estado = padrao(), ultimo = null, tabelaAberta = false, comoAberto = false, GW = 760, GH = 360;
+  var zoom = null;   // { de, ate }: trecho de idades aproximado no gráfico da tela (o PDF mostra tudo)
 
   function carregar() {
     try { var r = JSON.parse(localStorage.getItem(CHAVE) || "null"); if (r && Array.isArray(r.projetos)) return Object.assign(padrao(), r); } catch (e) { }
@@ -152,6 +153,9 @@ window.VHG_CURVA = (function () {
       (custos ? ", já sem " + pct(custos, 0) + " de custos e IR sobre os " + pct(K.taxaBrutaDe(estado)) + " brutos" : "") + ", constante em todo o período.";
     if (K.num(estado.renda) > 0 && !r.fire && estado.modo === "consumir") premissa += " Para calcular o patrimônio necessário, informe a idade em que para de aportar e até quando consumir.";
     var avisos = [];
+    var fimIdade = K.num(estado.idade) + b.meses / 12, indepN = K.num(estado.independencia);
+    if (K.num(estado.renda) > 0 && isFinite(indepN) && indepN > K.num(estado.idade) && fimIdade <= indepN + 1)
+      avisos.push("O período termina aos " + idadeTxt(fimIdade) + ", " + (fimIdade < indepN - 1e-9 ? "antes da independência" : fimIdade <= indepN + 1e-9 ? "junto com a independência" : "logo depois da independência") + ". Aumente o período da análise para ver a fase de renda no gráfico e na tabela.");
     if (b.esgotou) avisos.push("O patrimônio acaba aos " + idadeTxt(K.num(estado.idade) + b.esgotou / 12) + ". Reduza a renda, aumente o aporte ou adie a independência.");
     if (r.eventos.length && r.semProjetos) {
       var dif = r.semProjetos.final - b.final;
@@ -161,7 +165,7 @@ window.VHG_CURVA = (function () {
       return '<div class="cv-kpi' + (k[3] ? " escuro" : "") + '"><div class="r">' + k[0] + '</div><div class="v">' + k[1] + '</div><div class="s">' + k[2] + '</div></div>';
     }).join("") + '</div>' + plano(r) +
       '<div class="card cv-graf"><div class="cv-graf-topo"><div><div class="eyebrow" style="margin-bottom:6px">PROJEÇÃO</div><div class="cv-graf-t">Evolução do patrimônio</div></div>' +
-      '<div class="cv-legenda">' + legenda(r) + '</div></div>' +
+      '<div class="cv-legenda">' + legenda(r) + '</div></div>' + controleZoom(r) +
       '<div class="cv-svg" id="cv-svg">' + grafico(r, GW, GH) + '<div class="cv-tip" id="cv-tip" hidden></div></div>' +
       '<div class="cv-premissa">' + premissa + '</div>' +
       (avisos.length ? '<ul class="cv-avisos">' + avisos.map(function (a) { return "<li>" + a + "</li>"; }).join("") + '</ul>' : "") + '</div>' +
@@ -239,6 +243,12 @@ window.VHG_CURVA = (function () {
       "</div>" : "") + "</div>";
   }
 
+  function controleZoom(r) {
+    var jn = janela(r, zoom), n = function (v) { return Math.round(v * 10) / 10; };
+    return '<div class="cv-zoom"><span>Ver dos</span><input class="input" data-zoom="de" inputmode="numeric" value="' + n(jn.x0) + '" aria-label="Idade inicial do gráfico">' +
+      '<span>aos</span><input class="input" data-zoom="ate" inputmode="numeric" value="' + n(jn.x1) + '" aria-label="Idade final do gráfico"><span>anos</span>' +
+      (jn.zoom ? '<button type="button" class="cv-zoom-tudo" data-zoom-tudo>Ver tudo</button>' : '<small class="cv-zoom-dica">ou arraste sobre o gráfico para aproximar</small>') + "</div>";
+  }
   function legenda(r) {
     var it = ['<span><i class="l-base"></i>Patrimônio</span>'];
     if (r.plano) it.push('<span><i class="l-plano"></i>Com o aporte necessário</span>');
@@ -252,7 +262,7 @@ window.VHG_CURVA = (function () {
     var linhas = K.anual(r.base), proj = r.eventos.length > 0;
     return '<div class="cv-tab-scroll"><table class="cv-tab"><thead><tr><th>Idade</th><th>Saldo inicial</th><th>Aportes</th><th>Saques</th>' + (proj ? "<th>Projetos</th>" : "") + '<th>Rendimento</th><th>Saldo final</th></tr></thead><tbody>' +
       linhas.map(function (l) {
-        return '<tr class="' + (l.renda ? "renda" : "") + (l.inicioRenda ? " inicio" : "") + '"><td>' + idadeTxt(l.idade) + "</td><td>" + brl(l.inicial) + "</td><td>" + (l.aportes ? brl(l.aportes) : "—") + "</td><td>" + (l.saques ? brl(-l.saques) : "—") + "</td>" +
+        return '<tr class="' + (l.renda ? "renda" : "") + (l.inicioRenda ? " inicio" : "") + '"><td>' + idadeTxt(l.idadeInicio) + "</td><td>" + brl(l.inicial) + "</td><td>" + (l.aportes ? brl(l.aportes) : "—") + "</td><td>" + (l.saques ? brl(-l.saques) : "—") + "</td>" +
           (proj ? "<td>" + (l.projetos ? brl(l.projetos) : "—") + "</td>" : "") + "<td>" + brl(l.jurosNoAno) + "</td><td><b>" + brl(l.p) + "</b></td></tr>";
       }).join("") + "</tbody></table></div>" +
       '<p class="cv-tab-nota">As linhas em destaque são os anos em que a renda já está sendo sacada' + (K.num(estado.renda) > 0 ? "" : " (informe a renda desejada para vê-los)") + ".</p>";
@@ -265,17 +275,25 @@ window.VHG_CURVA = (function () {
     var passo = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p10;
     return { max: Math.ceil(max / passo) * passo, passo: passo };
   }
-  function geometria(r, W, H, pad) {
+  // Trecho visível: tudo, ou o zoom escolhido (só na tela)
+  function janela(r, z) {
+    var s = r.base.serie, ini = s[0].idade, fim = s[s.length - 1].idade || ini + 1;
+    if (z) { var de = Math.max(ini, z.de), ate = Math.min(fim, z.ate); if (ate - de >= 0.5) return { x0: de, x1: ate, zoom: true }; }
+    return { x0: ini, x1: fim, zoom: false };
+  }
+  function geometria(r, W, H, pad, z) {
     pad = pad || { l: 64, r: 16, t: 26, b: 34 };
-    var s = r.base.serie, x0 = s[0].idade, x1 = s[s.length - 1].idade || x0 + 1;
+    var jn = janela(r, z), x0 = jn.x0, x1 = jn.x1;
     var max = 0;
+    function maxVis(x) { var mx = 0; x.serie.forEach(function (p) { if (p.idade >= x0 - 1e-9 && p.idade <= x1 + 1e-9 && p.p > mx) mx = p.p; }); return mx; }
     // a escala segue a curva principal e, se couber sem esmagá-la, os cenários
-    [r.base, r.semProjetos, r.plano].forEach(function (x) { if (x) x.serie.forEach(function (p) { if (p.p > max) max = p.p; }); });
-    [r.otimista, r.conservador].forEach(function (x) { if (x) { var mx = 0; x.serie.forEach(function (p) { if (p.p > mx) mx = p.p; }); if (mx > max && mx <= max * 2.5) max = mx; } });
-    if (r.fire && r.fire < max * 3) max = Math.max(max, r.fire);
+    [r.base, r.semProjetos, r.plano].forEach(function (x) { if (x) max = Math.max(max, maxVis(x)); });
+    [r.otimista, r.conservador].forEach(function (x) { if (x) { var mx = maxVis(x); if (mx > max && mx <= max * 2.5) max = mx; } });
+    // a linha do necessário entra na escala, a não ser que esmague o trecho aproximado
+    if (r.fire && r.fire < max * (jn.zoom ? 1.5 : 3)) max = Math.max(max, r.fire);
     var esc_ = escalaNice(max * 1.04);
     return {
-      pad: pad, W: W, H: H, x0: x0, x1: Math.max(x1, x0 + 1 / 12), ymax: esc_.max, passo: esc_.passo,
+      pad: pad, W: W, H: H, x0: x0, x1: Math.max(x1, x0 + 1 / 12), ymax: esc_.max, passo: esc_.passo, zoom: jn.zoom,
       X: function (idade) { return pad.l + (idade - x0) / (Math.max(x1, x0 + 1 / 12) - x0) * (W - pad.l - pad.r); },
       Y: function (v) { return pad.t + (1 - Math.min(v, esc_.max) / esc_.max) * (H - pad.t - pad.b); },
       Ylivre: function (v) { return pad.t + (1 - v / esc_.max) * (H - pad.t - pad.b); }   // sem cortar no topo
@@ -288,8 +306,10 @@ window.VHG_CURVA = (function () {
     return pts.map(function (p, i) { return (i ? "L" : "M") + g.X(p.idade).toFixed(1) + " " + g.Y(p.p).toFixed(1); }).join(" ");
   }
   function grafico(r, W, H) {
-    var g = geometria(r, W, H), s = r.base.serie, passo = s.length > 240 ? 3 : 1, out = [];
+    var g = geometria(r, W, H, null, zoom), s = r.base.serie, passo = (g.x1 - g.x0) * 12 > 240 ? 3 : 1, out = [];
     out.push('<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Gráfico da evolução do patrimônio">');
+    // tudo o que é curva fica dentro da área do gráfico (importa no zoom)
+    out.push('<defs><clipPath id="cv-clip"><rect x="' + g.pad.l + '" y="' + (g.pad.t - 2) + '" width="' + (W - g.pad.l - g.pad.r) + '" height="' + (H - g.pad.t - g.pad.b + 2) + '"/></clipPath></defs>');
     // grade e eixo y
     for (var v = 0; v <= g.ymax + 1e-6; v += g.passo) {
       var y = g.Y(v).toFixed(1);
@@ -298,7 +318,7 @@ window.VHG_CURVA = (function () {
     }
     // eixo x: idades
     var anos = g.x1 - g.x0, pa = anos > 50 ? 10 : anos > 20 ? 5 : anos > 8 ? 2 : 1;
-    for (var a = Math.ceil(g.x0 / pa) * pa; a <= g.x1 + 1e-6; a += pa) {
+    for (var a = Math.ceil(g.x0 / pa - 1e-9) * pa; a <= g.x1 + 1e-6; a += pa) {
       out.push('<text x="' + g.X(a).toFixed(1) + '" y="' + (H - 12) + '" class="g-eixo" text-anchor="middle">' + a + "</text>");
     }
     out.push('<text x="' + (W - g.pad.r) + '" y="' + (H - 0) + '" class="g-eixo" text-anchor="end">idade</text>');
@@ -312,7 +332,6 @@ window.VHG_CURVA = (function () {
     // cenários: uma linha tracejada para cada taxa (2 p.p. a mais e a menos).
     // Se o otimista for muito maior que a curva principal, ele sai pelo topo.
     if (r.conservador && r.otimista) {
-      out.push('<defs><clipPath id="cv-clip"><rect x="' + g.pad.l + '" y="' + (g.pad.t - 2) + '" width="' + (W - g.pad.l - g.pad.r) + '" height="' + (H - g.pad.t - g.pad.b + 2) + '"/></clipPath></defs>');
       var so = r.otimista.serie, sc = r.conservador.serie;
       var ptL = function (q) { return g.X(q.idade).toFixed(1) + " " + g.Ylivre(q.p).toFixed(1); };
       var trilha = function (serie) { return "M" + serie.filter(function (q, k) { return k % passo === 0 || k === serie.length - 1; }).map(ptL).join(" L"); };
@@ -320,29 +339,31 @@ window.VHG_CURVA = (function () {
     }
     // área e linha principal
     var d = caminho(s, g, passo);
-    out.push('<path d="' + d + " L" + g.X(s[s.length - 1].idade).toFixed(1) + " " + g.Y(0).toFixed(1) + " L" + g.X(s[0].idade).toFixed(1) + " " + g.Y(0).toFixed(1) + 'Z" class="g-area"/>');
+    out.push('<g clip-path="url(#cv-clip)"><path d="' + d + " L" + g.X(s[s.length - 1].idade).toFixed(1) + " " + g.Y(0).toFixed(1) + " L" + g.X(s[0].idade).toFixed(1) + " " + g.Y(0).toFixed(1) + 'Z" class="g-area"/>');
     if (r.semProjetos) out.push('<path d="' + caminho(r.semProjetos.serie, g, passo) + '" class="g-sem"/>');
     if (r.plano) out.push('<path d="' + caminho(r.plano.serie, g, passo) + '" class="g-plano"/>');
-    out.push('<path d="' + d + '" class="g-linha"/>');
+    out.push('<path d="' + d + '" class="g-linha"/></g>');
     // patrimônio necessário
     if (r.fire && r.fire <= g.ymax) {
       var yf = g.Y(r.fire).toFixed(1);
       out.push('<line x1="' + g.pad.l + '" x2="' + (W - g.pad.r) + '" y1="' + yf + '" y2="' + yf + '" class="g-fire"/>');
-      out.push('<text x="' + (g.pad.l + 6) + '" y="' + (yf - 6) + '" class="g-rot cobre">necessário · ' + curto(r.fire) + "</text>");
+      // rótulo à direita: à esquerda ele batia nos nomes dos projetos de vida
+      out.push('<text x="' + (W - g.pad.r - 4) + '" y="' + (yf - 6) + '" class="g-rot cobre" text-anchor="end">necessário · ' + curto(r.fire) + "</text>");
     }
-    if (r.alcanca && r.fire <= g.ymax && r.alcanca.idade <= g.x1) out.push('<circle cx="' + g.X(r.alcanca.idade).toFixed(1) + '" cy="' + g.Y(r.fire).toFixed(1) + '" r="5" class="g-alc"><title>Alcança o necessário aos ' + idadeTxt(r.alcanca.idade) + '</title></circle>');
+    if (r.alcanca && r.fire <= g.ymax && r.alcanca.idade <= g.x1 && r.alcanca.idade >= g.x0) out.push('<circle cx="' + g.X(r.alcanca.idade).toFixed(1) + '" cy="' + g.Y(r.fire).toFixed(1) + '" r="5" class="g-alc"><title>Alcança o necessário aos ' + idadeTxt(r.alcanca.idade) + '</title></circle>');
     // projetos de vida (marca no primeiro mês de cada um)
     var vistos = {};
     r.eventos.forEach(function (ev) {
       var k = (ev.projeto.nome || "") + "|" + ev.projeto.idade;
       if (vistos[k]) return; vistos[k] = 1;
       var pt = s[Math.min(ev.mes, s.length - 1)];
-      if (!pt || ev.mes > s.length - 1) return;
+      if (!pt || ev.mes > s.length - 1 || pt.idade < g.x0 || pt.idade > g.x1) return;
       var x = g.X(pt.idade), y = g.Y(pt.p);
       out.push('<g class="g-proj ' + (ev.valor < 0 ? "saida" : "entrada") + '"><line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (y - 7).toFixed(1) + '" y2="' + (y - 22).toFixed(1) + '"/>' +
         '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5"/>' +
         '<text x="' + x.toFixed(1) + '" y="' + (y - 26).toFixed(1) + '" text-anchor="middle">' + esc((ev.projeto.nome || (ev.valor < 0 ? "Saída" : "Entrada")).slice(0, 26)) + "</text></g>");
     });
+    out.push('<rect id="cv-sel" class="g-sel" x="0" y="' + g.pad.t + '" width="0" height="' + (H - g.pad.t - g.pad.b) + '" visibility="hidden"/>');
     out.push('<line id="cv-cursor" class="g-cursor" y1="' + g.pad.t + '" y2="' + (H - g.pad.b) + '" x1="0" x2="0" visibility="hidden"/>');
     out.push('<rect x="' + g.pad.l + '" y="' + g.pad.t + '" width="' + (W - g.pad.l - g.pad.r) + '" height="' + (H - g.pad.t - g.pad.b) + '" fill="transparent" id="cv-hover"/>');
     out.push("</svg>");
@@ -350,14 +371,30 @@ window.VHG_CURVA = (function () {
   }
 
   function ligarResultados() {
-    var hov = el.querySelector("#cv-hover"), svg = hov && hov.ownerSVGElement, tip = el.querySelector("#cv-tip"), cur = el.querySelector("#cv-cursor");
+    var hov = el.querySelector("#cv-hover"), svg = hov && hov.ownerSVGElement, tip = el.querySelector("#cv-tip"), cur = el.querySelector("#cv-cursor"), sel = el.querySelector("#cv-sel");
+    var arrasto = null;
+    function localX(ev) { var pt = svg.createSVGPoint(), t = ev.touches ? ev.touches[0] : ev; pt.x = t.clientX; pt.y = t.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()).x; }
     if (hov) {
+      // arrastar sobre o gráfico (mouse) aproxima o trecho escolhido
+      hov.addEventListener("mousedown", function (ev) { ev.preventDefault(); arrasto = { x: localX(ev) }; });
+      var soltar = function () {
+        window.removeEventListener("mouseup", soltar);
+        var a = arrasto; arrasto = null; if (!a) return;
+        sel.setAttribute("visibility", "hidden");
+        if (a.fim === undefined || Math.abs(a.fim - a.x) < 12) return;
+        var g = geometria(ultimo, GW, GH, null, zoom);
+        function idadeEm(x) { return g.x0 + (Math.max(g.pad.l, Math.min(GW - g.pad.r, x)) - g.pad.l) / (GW - g.pad.l - g.pad.r) * (g.x1 - g.x0); }
+        var de = idadeEm(Math.min(a.x, a.fim)), ate = idadeEm(Math.max(a.x, a.fim));
+        if (ate - de >= 1) { zoom = { de: Math.floor(de), ate: Math.ceil(ate) }; atualizar(); }
+      };
+      hov.addEventListener("mousedown", function () { window.addEventListener("mouseup", soltar); });
       var mover = function (ev) {
-        var r = ultimo, g = geometria(r, GW, GH), pt = svg.createSVGPoint();
+        var r = ultimo, g = geometria(r, GW, GH, null, zoom), pt = svg.createSVGPoint();
         var t = ev.touches ? ev.touches[0] : ev; pt.x = t.clientX; pt.y = t.clientY;
         var loc = pt.matrixTransform(svg.getScreenCTM().inverse());
         var idade = g.x0 + (loc.x - g.pad.l) / (GW - g.pad.l - g.pad.r) * (g.x1 - g.x0);
-        var m = Math.max(0, Math.min(r.base.serie.length - 1, Math.round((idade - g.x0) * 12)));
+        var m = Math.max(0, Math.min(r.base.serie.length - 1, Math.round((idade - r.base.serie[0].idade) * 12)));
+        if (arrasto) { var xa = Math.min(arrasto.x, loc.x), xb = Math.max(arrasto.x, loc.x); xa = Math.max(g.pad.l, xa); xb = Math.min(GW - g.pad.r, xb); sel.setAttribute("x", xa); sel.setAttribute("width", Math.max(0, xb - xa)); sel.setAttribute("visibility", "visible"); arrasto.fim = loc.x; }
         var p = r.base.serie[m], x = g.X(p.idade);
         cur.setAttribute("x1", x); cur.setAttribute("x2", x); cur.setAttribute("visibility", "visible");
         tip.hidden = false;
@@ -374,6 +411,18 @@ window.VHG_CURVA = (function () {
       hov.addEventListener("touchstart", mover, { passive: true });
       hov.addEventListener("mouseleave", function () { tip.hidden = true; cur.setAttribute("visibility", "hidden"); });
     }
+    // campos do zoom (também servem no celular)
+    el.querySelectorAll("[data-zoom]").forEach(function (inp) {
+      inp.addEventListener("change", function () {
+        var de = K.num(el.querySelector('[data-zoom="de"]').value), ate = K.num(el.querySelector('[data-zoom="ate"]').value), jn = janela(ultimo, null);
+        if (!isFinite(de)) de = jn.x0; if (!isFinite(ate)) ate = jn.x1;
+        if (ate < de) { var t = de; de = ate; ate = t; }
+        zoom = (de <= jn.x0 + 1e-9 && ate >= jn.x1 - 1e-9) || ate - de < 1 ? null : { de: de, ate: ate };
+        atualizar();
+      });
+    });
+    var tudo = el.querySelector("[data-zoom-tudo]");
+    if (tudo) tudo.addEventListener("click", function () { zoom = null; atualizar(); });
     var bt = el.querySelector("[data-tabela]");
     if (bt) bt.addEventListener("click", function () { tabelaAberta = !tabelaAberta; atualizar(); });
     var como = el.querySelector("[data-como]");
@@ -481,7 +530,7 @@ window.VHG_CURVA = (function () {
     finally { b.disabled = false; }
   }
 
-  var PET = [18, 59, 71], PET2 = [11, 37, 48], COB = [192, 138, 78], COB2 = [212, 155, 92], PAP = [242, 237, 228], LIN = [220, 212, 198], LIN2 = [237, 231, 220], T2 = [72, 83, 79], T3 = [107, 99, 88], T4 = [138, 129, 117], VERDE = [47, 107, 76];
+  var PET = [18, 59, 71], PET2 = [11, 37, 48], COB = [192, 138, 78], COB2 = [212, 155, 92], PAP = [242, 237, 228], LIN = [220, 212, 198], LIN2 = [237, 231, 220], T2 = [72, 83, 79], T3 = [107, 99, 88], T4 = [138, 129, 117], VERDE = [47, 107, 76], TERRA = [168, 74, 50];
 
   async function pdf(e, r) {
     await carregarLib(LIBS.jspdf); await carregarLib(LIBS.autotable);
@@ -530,7 +579,7 @@ window.VHG_CURVA = (function () {
     var passo = r.base.serie.length > 240 ? 6 : 2;
     if (r.conservador) {
       // uma linha tracejada por cenário, só até o topo do gráfico
-      [[r.otimista, VERDE], [r.conservador, T4]].forEach(function (c) {
+      [[r.otimista, VERDE], [r.conservador, TERRA]].forEach(function (c) {
         var seg = [];
         function fecha() { if (seg.length > 1) { traco(c[1]); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1], 0); doc.lines(poli(seg), seg[0][0], seg[0][1]); doc.setLineDashPattern([], 0); } seg = []; }
         for (var q = 0; q < c[0].serie.length; q += passo) { var pt = c[0].serie[q]; if (pt.p <= g.ymax) seg.push(sc([g.X(pt.idade), g.Y(pt.p)])); else fecha(); }
@@ -542,7 +591,7 @@ window.VHG_CURVA = (function () {
     if (r.semProjetos) { var sp = lin(r.semProjetos.serie, passo); traco(T4); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1.2], 0); doc.lines(poli(sp), sp[0][0], sp[0][1]); doc.setLineDashPattern([], 0); }
     if (r.plano) { var pl = lin(r.plano.serie, passo); traco(COB); doc.setLineWidth(0.45); doc.lines(poli(pl), pl[0][0], pl[0][1]); }
     traco(PET); doc.setLineWidth(0.6); doc.lines(poli(base), base[0][0], base[0][1]);
-    if (r.fire && r.fire <= g.ymax) { var f0 = sc([g.pad.l, g.Y(r.fire)]); traco(COB); doc.setLineWidth(0.35); doc.setLineDashPattern([2, 1.4], 0); doc.line(f0[0], f0[1], gx + gw - g.pad.r, f0[1]); doc.setLineDashPattern([], 0); fonte(F.sans, 6.5); cor(COB); doc.text("necessário · " + curto(r.fire), f0[0] + 2, f0[1] - 1.5); }
+    if (r.fire && r.fire <= g.ymax) { var f0 = sc([g.pad.l, g.Y(r.fire)]); traco(COB); doc.setLineWidth(0.35); doc.setLineDashPattern([2, 1.4], 0); doc.line(f0[0], f0[1], gx + gw - g.pad.r, f0[1]); doc.setLineDashPattern([], 0); fonte(F.sans, 6.5); cor(COB); doc.text("necessário · " + curto(r.fire), gx + gw - g.pad.r - 1, f0[1] - 1.5, { align: "right" }); }
     var indep = K.num(e.independencia);
     if (isFinite(indep) && indep > g.x0 && indep < g.x1) { var i0 = sc([g.X(indep), g.pad.t]); traco(LIN); doc.setLineWidth(0.25); doc.setLineDashPattern([0.8, 1], 0); doc.line(i0[0], i0[1], i0[0], y + gh - g.pad.b); doc.setLineDashPattern([], 0); fonte(F.sans, 6); cor(T4); doc.text(K.num(e.renda) > 0 ? "início da renda" : "para de aportar", i0[0] + 1.5, i0[1] + 3); }
     var vistos = {};
@@ -562,7 +611,7 @@ window.VHG_CURVA = (function () {
     if (r.semProjetos) leg("Sem os projetos", function (x, yy) { traco(T4); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1.2], 0); doc.line(x, yy, x + 5, yy); doc.setLineDashPattern([], 0); });
     if (r.conservador) {
       leg("Com " + pct(r.otimista.taxaAnual, 1) + " a.a.", function (x, yy) { traco(VERDE); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1], 0); doc.line(x, yy, x + 5, yy); doc.setLineDashPattern([], 0); });
-      leg("Com " + pct(r.conservador.taxaAnual, 1) + " a.a.", function (x, yy) { traco(T4); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1], 0); doc.line(x, yy, x + 5, yy); doc.setLineDashPattern([], 0); });
+      leg("Com " + pct(r.conservador.taxaAnual, 1) + " a.a.", function (x, yy) { traco(TERRA); doc.setLineWidth(0.35); doc.setLineDashPattern([1.2, 1], 0); doc.line(x, yy, x + 5, yy); doc.setLineDashPattern([], 0); });
     }
     if (r.fire) leg("Patrimônio necessário", function (x, yy) { traco(COB); doc.setLineWidth(0.35); doc.setLineDashPattern([1.4, 1], 0); doc.line(x, yy, x + 5, yy); doc.setLineDashPattern([], 0); });
     y += 9;
@@ -604,7 +653,7 @@ window.VHG_CURVA = (function () {
     var temProj = r.eventos.length > 0, linhasAno = K.anual(r.base);
     var cab = ["IDADE", "SALDO INICIAL", "APORTES", "SAQUES"].concat(temProj ? ["PROJETOS"] : []).concat(["RENDIMENTO", "SALDO FINAL"]), ult = cab.length - 1;
     tab(cab, linhasAno.map(function (l) {
-      return [idadeTxt(l.idade), brl(l.inicial), l.aportes ? brl(l.aportes) : "—", l.saques ? brl(-l.saques) : "—"].concat(temProj ? [l.projetos ? brl(l.projetos) : "—"] : []).concat([brl(l.jurosNoAno), brl(l.p)]);
+      return [idadeTxt(l.idadeInicio), brl(l.inicial), l.aportes ? brl(l.aportes) : "—", l.saques ? brl(-l.saques) : "—"].concat(temProj ? [l.projetos ? brl(l.projetos) : "—"] : []).concat([brl(l.jurosNoAno), brl(l.p)]);
     }), { styles: { font: F.sans, fontSize: 7.2, textColor: T2, halign: "right", cellPadding: { top: 1.5, bottom: 1.5, left: 0, right: 2 }, lineColor: LIN2, lineWidth: { bottom: 0.2 } },
       columnStyles: (function () { var c = { 0: { halign: "left" } }; c[ult] = { textColor: PET2 }; return c; })(),
       didParseCell: function (h) {
