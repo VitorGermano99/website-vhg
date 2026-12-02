@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="assets/css/v2.css?v=3">
 <link rel="stylesheet" href="assets/css/extratos.css?v=5">
 <link rel="stylesheet" href="assets/css/ata.css?v=1">
+<link rel="stylesheet" href="assets/css/proposta.css?v=1">
 <link rel="stylesheet" href="assets/css/curva.css?v=9">
 <link rel="stylesheet" href="assets/css/crm.css?v=3">
 <link rel="stylesheet" href="assets/css/arquivos.css?v=1">
@@ -72,6 +73,7 @@
           <button type="button" data-aba="instagram" role="tab">INSTAGRAM</button>
           <button type="button" data-aba="crm" role="tab">CRM</button>
           <button type="button" data-aba="extratos" role="tab">EXTRATOS</button>
+          <button type="button" data-aba="proposta" role="tab">PROPOSTA</button>
           <button type="button" data-aba="ata" role="tab">ATA</button>
           <button type="button" data-aba="curva" role="tab">CURVA</button>
         </div>
@@ -79,6 +81,7 @@
         <div id="aba-clientes"></div>
         <div id="aba-instagram" hidden></div>
         <div id="aba-extratos" hidden></div>
+        <div id="aba-proposta" hidden></div>
         <div id="aba-ata" hidden></div>
         <div id="aba-curva" hidden></div>
         <div id="aba-crm" hidden></div>
@@ -135,6 +138,7 @@
 <script src="assets/js/extratos-saidas.js?v=5"></script>
 <script src="assets/js/extratos.js?v=8"></script>
 <script src="assets/js/ata.js?v=2"></script>
+<script src="assets/js/proposta.js?v=1"></script>
 <script src="assets/js/curva-calculo.js?v=6"></script>
 <script src="assets/js/curva.js?v=9"></script>
 <script src="assets/js/crm.js?v=4"></script>
@@ -160,16 +164,25 @@
   function erro(msg) { var e = document.getElementById("erro"); e.textContent = msg || ""; e.hidden = !msg; }
 
   /* ── Abas ─────────────────────────────────────────────── */
-  var estudioMontado = false, extratosMontado = false, ataMontada = false, curvaMontada = false, crmMontado = false;
+  var estudioMontado = false, extratosMontado = false, ataMontada = false, propostaMontada = false, curvaMontada = false, crmMontado = false;
   function abrirAba(aba) {
     document.querySelectorAll("[data-aba]").forEach(function (x) { x.classList.toggle("on", x.dataset.aba === aba); });
-    ["clientes", "instagram", "crm", "extratos", "ata", "curva"].forEach(function (a) { document.getElementById("aba-" + a).hidden = aba !== a; });
+    ["clientes", "instagram", "crm", "extratos", "proposta", "ata", "curva"].forEach(function (a) { document.getElementById("aba-" + a).hidden = aba !== a; });
     // O estúdio do Instagram e os extratos usam a largura toda
     document.getElementById("lateral").hidden = aba !== "clientes";
     if (aba === "instagram" && !estudioMontado) { estudioMontado = true; VHG_ESTUDIO.montar(document.getElementById("aba-instagram")); }
     if (aba === "extratos" && !extratosMontado) { extratosMontado = true; VHG_EXTRATOS.montar(document.getElementById("aba-extratos")); }
     if (aba === "crm" && !crmMontado) { crmMontado = true; VHG_CRM.montar(document.getElementById("aba-crm"), c); }
     if (aba === "curva" && !curvaMontada) { curvaMontada = true; VHG_CURVA.montar(document.getElementById("aba-curva"), { enviar: enviarAoCliente }); }
+    if (aba === "proposta" && !propostaMontada) {
+      propostaMontada = true;
+      // Sugere nomes do funil do CRM e das contas do site. A proposta em si não é salva.
+      VHG_PROPOSTA.montar(document.getElementById("aba-proposta"), { clientes: async function () {
+        var r = await Promise.all([c.from("crm_clientes").select("nome, etapa"), c.from("perfis").select("nome, papel")]);
+        var crm = (r[0].data || []).filter(function (p) { return p.etapa === "prospeccao" || p.etapa === "fechamento"; }).map(function (p) { return p.nome; });
+        return crm.concat((r[1].data || []).filter(function (p) { return p.papel !== "admin"; }).map(function (p) { return p.nome; }));
+      } });
+    }
     if (aba === "ata" && !ataMontada) {
       ataMontada = true;
       // Só a lista de nomes, para sugerir no campo Cliente. A ATA em si não é salva.
@@ -189,6 +202,7 @@
   if (location.hash === "#instagram") abrirAba("instagram");
   if (location.hash === "#extratos") abrirAba("extratos");
   if (location.hash === "#ata") abrirAba("ata");
+  if (location.hash === "#proposta") abrirAba("proposta");
   if (location.hash === "#curva") abrirAba("curva");
   if (location.hash === "#crm") abrirAba("crm");
 
