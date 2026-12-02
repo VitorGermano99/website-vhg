@@ -39,14 +39,15 @@ window.VHG_CRM = (function () {
     { k: "consorcio", r: "Consórcio", d: "Produto do escritório (risco)" }
   ];
   var LISTAS = [
+    // Oportunidades (verde) e riscos (vermelho), como o Vitor separa
     { id: "inativos", t: "Inativos com contato", d: "Não estão ativos, mas o contato continua", f: function (p) { return p.etapa !== "ativo" && p.contato; } },
     { id: "perdi", t: "Pagantes que perdi contato", d: "Já pagaram e o contato se perdeu", f: function (p) { return p.pagante && !p.contato; } },
     { id: "seguro", t: "Seguro", f: function (p) { return p.seguro; } },
     { id: "plan_tec", t: "Plan. Tec.", f: function (p) { return p.plan_tec; } },
     { id: "carteira", t: "Com investimentos (I.R.)", f: function (p) { return p.carteira; } },
-    { id: "rv", t: "R.V.", f: function (p) { return p.rv; } },
-    { id: "xp", t: "Taxa Mont XP", f: function (p) { return p.mont === "xp"; } },
-    { id: "btg", t: "Taxa Mont BTG", f: function (p) { return p.mont === "btg"; } },
+    { id: "rv", t: "R.V.", d: "Renda variável", risco: 1, f: function (p) { return p.rv; } },
+    { id: "btg", t: "Taxa Mont BTG", risco: 1, f: function (p) { return p.mont === "btg"; } },
+    { id: "xp", t: "Taxa Mont XP", risco: 1, f: function (p) { return p.mont === "xp"; } },
     { id: "it", t: "Investors Trust", d: "Risco: produto vendido pelo escritório", risco: 1, f: function (p) { return p.investors_trust; } },
     { id: "cons", t: "Consórcio", d: "Risco: produto vendido pelo escritório", risco: 1, f: function (p) { return p.consorcio; } }
   ];
@@ -124,7 +125,11 @@ window.VHG_CRM = (function () {
     var campos = { etapa: etapa, ordem: Date.now(), registro: (p.registro || []).concat([{ data: hoje(), texto: "Etapa: " + NOME_ETAPA[etapa] }]) };
     // Ao virar cliente ativo, o primeiro pagamento foi feito
     if (etapa === "ativo" && !p.pagante) campos.pagante = true;
-    salvar(p, campos, "Não consegui mover " + p.nome);
+    var saiDaProspeccao = p.etapa === "prospeccao" && etapa !== "encerrado";
+    salvar(p, campos, "Não consegui mover " + p.nome).then(function (ok) {
+      // fechou: agora sim é hora de cadastrar a pessoa na base
+      if (ok && saiDaProspeccao) abrirFicha(p);
+    });
   }
 
   // ── Tela ─────────────────────────────────────────────────────
@@ -163,6 +168,8 @@ window.VHG_CRM = (function () {
     clearTimeout(avisoTimer); avisoTimer = setTimeout(function () { a.hidden = true; }, tipo === "erro" ? 9000 : 4000);
   }
 
+  // Prospecção é só o nome no funil: a pessoa entra na base quando fecha.
+  function naBase(p) { return p.etapa !== "prospeccao"; }
   function filtradas() {
     var b = norm(ui.busca);
     return b ? pessoas.filter(function (p) { return norm(p.nome).indexOf(b) >= 0; }) : pessoas.slice();
@@ -212,10 +219,10 @@ window.VHG_CRM = (function () {
       var total = col.length;
       return '<section class="crm-col" data-col="' + e.id + '"><header><div class="crm-col-t">' + e.nome + '<span class="cont">' + total + '</span></div><div class="crm-col-d">' + e.desc + "</div></header>" +
         '<div class="crm-col-cards">' + col.map(cartao).join("") +
-        (e.id === "prospeccao" ? '<button type="button" class="crm-add-col" data-novo-etapa="prospeccao">' + I.mais + " Adicionar</button>" : "") +
+        (e.id === "prospeccao" ? '<form class="crm-add-rapido" data-add-rapido><input class="input" placeholder="Nome e Enter" aria-label="Nome do prospecto"><button type="submit" class="crm-add-col" aria-label="Adicionar">' + I.mais + "</button></form>" : "") +
         "</div></section>";
     }).join("") + "</div>" +
-    '<p class="crm-dica">Arraste os cartões entre as colunas, ou use as setas. Ao mover alguém para <b>Ativos</b>, a pessoa passa a contar como pagante.</p>';
+    '<p class="crm-dica">Em <b>Prospecção</b> basta o nome: a pessoa só entra na base quando fecha. Ao passar para <b>Fechamento</b>, a ficha abre para completar o cadastro. Arraste os cartões entre as colunas, ou use as setas. Ao mover alguém para <b>Ativos</b>, a pessoa passa a contar como pagante.</p>';
   }
 
   function vazio() {
@@ -232,7 +239,7 @@ window.VHG_CRM = (function () {
     ["recorrente", "Recorrente", function (p) { return p.consultoria === "recorrente"; }],
     ["pontual", "Pontual", function (p) { return p.consultoria === "pontual"; }],
     ["nao", "Não foi cliente", function (p) { return p.consultoria === "nao_foi_cliente"; }],
-    ["funil", "No funil", function (p) { return p.etapa === "prospeccao" || p.etapa === "fechamento"; }]
+    ["funil", "Em fechamento", function (p) { return p.etapa === "fechamento"; }]
   ];
   function simNao(p, k) {
     if (k === "mont") return '<button type="button" class="crm-sn' + (p.mont ? " sim" : "") + '" data-tg="mont" data-id="' + p.id + '">' + MONT[p.mont || ""] + "</button>";
@@ -241,9 +248,9 @@ window.VHG_CRM = (function () {
   function vistaBase() {
     if (!pessoas.length) return vazio();
     var f = FILTROS.filter(function (x) { return x[0] === ui.filtro; })[0] || FILTROS[0];
-    var lista = filtradas().filter(f[2]).sort(ordenarNome);
+    var lista = filtradas().filter(naBase).filter(f[2]).sort(ordenarNome);
     return '<div class="crm-base-topo"><div class="crm-filtros">' + FILTROS.map(function (x) {
-      var n = filtradas().filter(x[2]).length;
+      var n = filtradas().filter(naBase).filter(x[2]).length;
       return '<button type="button" class="ext-pill' + (x[0] === f[0] ? " on" : "") + '" data-filtro="' + x[0] + '">' + x[1] + ' <span class="n">' + n + "</span></button>";
     }).join("") + '</div><button type="button" class="btn btn-linha crm-imp" data-importar>IMPORTAR PLANILHA</button></div>' +
       '<div class="card crm-tab-card"><div class="crm-tab-scroll"><table class="crm-tab"><thead><tr><th>#</th><th class="nome">Nome</th><th>Etapa</th><th>Ativo</th><th>Consultoria</th>' +
@@ -279,22 +286,28 @@ window.VHG_CRM = (function () {
 
   // ── Oportunidades e riscos ───────────────────────────────────
   function vistaOportunidades() {
-    var lista = filtradas();
-    return '<div class="crm-ops">' + LISTAS.map(function (l) {
+    var lista = filtradas().filter(naBase);
+    function grupo(risco) {
+      return '<div class="crm-ops-sec' + (risco ? " risco" : " oport") + '">' + (risco ? "Riscos" : "Oportunidades") + "</div>" +
+        '<div class="crm-ops">' + LISTAS.filter(function (l) { return !!l.risco === risco; }).map(cartaoLista).join("") + "</div>";
+    }
+    function cartaoLista(l) {
       var ps = lista.filter(l.f).sort(ordenarNome);
       return '<div class="card crm-op' + (l.risco ? " risco" : "") + '"><div class="crm-op-t">' + l.t + '<span class="cont">' + ps.length + "</span></div>" +
         (l.d ? '<div class="crm-op-d">' + l.d + "</div>" : "") +
         '<div class="crm-op-nomes">' + (ps.length ? ps.map(function (p) { return '<button type="button" data-abrir="' + p.id + '">' + esc(p.nome) + "</button>"; }).join("") : '<span class="nada">Ninguém</span>') + "</div></div>";
-    }).join("") + "</div>";
+    }
+    return grupo(false) + grupo(true) +
+      '<p class="crm-dica">Investors Trust e Consórcio são marcados na ficha de cada pessoa ou na aba Base.</p>';
   }
 
   // ── Números ──────────────────────────────────────────────────
   function vistaNumeros() {
-    var ps = pessoas, n = ps.length || 1;
+    var ps = pessoas.filter(naBase), n = ps.length || 1;
     function conta(f) { return ps.filter(f).length; }
     var pag = conta(function (p) { return p.pagante; }), at = conta(function (p) { return p.etapa === "ativo"; });
     var rec = conta(function (p) { return p.consultoria === "recorrente"; }), pon = conta(function (p) { return p.consultoria === "pontual"; }), nfc = conta(function (p) { return p.consultoria === "nao_foi_cliente"; });
-    var ks = [["NA BASE", ps.length, "pessoas que passaram por você"], ["PAGANTES", pag, Math.round(pag / n * 100) + "% da base", 1], ["ATIVOS HOJE", at, pag ? Math.round(at / pag * 100) + "% dos pagantes" : ""], ["NO FUNIL", conta(function (p) { return p.etapa === "prospeccao" || p.etapa === "fechamento"; }), "em prospecção ou fechamento"]];
+    var ks = [["NA BASE", ps.length, "pessoas que passaram por você"], ["PAGANTES", pag, Math.round(pag / n * 100) + "% da base", 1], ["ATIVOS HOJE", at, pag ? Math.round(at / pag * 100) + "% dos pagantes" : ""], ["NO FUNIL", pessoas.filter(function (p) { return p.etapa === "prospeccao" || p.etapa === "fechamento"; }).length, "em prospecção ou fechamento"]];
     function barras(t, linhas) {
       var max = Math.max.apply(null, linhas.map(function (l) { return l[1]; }).concat([1]));
       return '<div class="card crm-barras"><div class="crm-op-t">' + t + "</div>" + linhas.map(function (l) {
@@ -314,6 +327,18 @@ window.VHG_CRM = (function () {
   function ligarVista(v) {
     v.querySelectorAll("[data-abrir]").forEach(function (b) { b.addEventListener("click", function () { abrirFicha(porId(b.dataset.abrir)); }); });
     v.querySelectorAll("[data-mover]").forEach(function (b) { b.addEventListener("click", function () { moverPara(porId(b.dataset.mover), b.dataset.para); }); });
+    v.querySelectorAll("[data-add-rapido]").forEach(function (f) {
+      f.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var inp = f.querySelector("input"), nome = inp.value.trim(); if (!nome) return;
+        inp.disabled = true;
+        var o = vazia("prospeccao"); o.nome = nome; o.ordem = Date.now(); o.registro = [{ data: hoje(), texto: "Entrou no funil em Prospecção" }];
+        var r = await db.criar(o);
+        if (r.error) { inp.disabled = false; aviso("Não consegui adicionar " + nome + ": " + r.error.message, "erro"); return; }
+        pessoas.push(r.data); renderVista();
+        var novo = el.querySelector("[data-add-rapido] input"); if (novo) novo.focus();
+      });
+    });
     v.querySelectorAll("[data-novo-etapa]").forEach(function (b) { b.addEventListener("click", function () { abrirFicha(null, b.dataset.novoEtapa); }); });
     v.querySelectorAll("[data-importar]").forEach(function (b) { b.addEventListener("click", abrirImportar); });
     v.querySelectorAll("[data-filtro]").forEach(function (b) { b.addEventListener("click", function () { ui.filtro = b.dataset.filtro; renderVista(); }); });
@@ -520,8 +545,12 @@ window.VHG_CRM = (function () {
       if (!nome) continue;
       function v(k) { return cols[k] ? txt(row.getCell(cols[k])) : ""; }
       var d = de(nome), cons = norm(v("consultoria"));
+      // Linha só com o nome (as verdes da planilha, sem nenhuma informação):
+      // é alguém em prospecção, que ainda não fez nada.
+      var semInfo = Object.keys(cols).every(function (k) { return cols[k] === h.col || !v(k); });
       d.base = {
-        ativo: sim(v("ativo")), pagante: sim(v("pagante")), contato: cols.contato ? sim(v("contato")) : true,
+        prospeccao: semInfo,
+        ativo: sim(v("ativo")), pagante: sim(v("pagante")), contato: semInfo || !cols.contato ? true : sim(v("contato")),
         consultoria: /recorr/.test(cons) ? "recorrente" : /pontual/.test(cons) ? "pontual" : /nao foi/.test(cons) ? "nao_foi_cliente" : "",
         rv: sim(v("rv")), mont: /btg/i.test(v("mont")) ? "btg" : /xp/i.test(v("mont")) ? "xp" : "",
         seguro: sim(v("seguro")), plan_tec: sim(v("plantec")), carteira: sim(v("carteira"))
@@ -580,6 +609,7 @@ window.VHG_CRM = (function () {
         var b = d.base;
         ["pagante", "contato", "consultoria", "rv", "mont", "seguro", "plan_tec", "carteira"].forEach(function (k) { o[k] = b[k]; });
         if (b.ativo) o.etapa = "ativo";
+        else if (b.prospeccao) { if (!ex || ex.etapa === "ativo" || ex.etapa === "encerrado") o.etapa = "prospeccao"; }
         else if (!ex || ex.etapa === "ativo") o.etapa = "encerrado";
       } else if (!ex) {
         // Nome só nas listas de Investors Trust/Consórcio, fora da aba Base: são

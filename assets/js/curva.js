@@ -26,6 +26,13 @@ window.VHG_CURVA = (function () {
     "Newsreader|italic": "assets/marca/fontes/Newsreader72pt-LightItalic.ttf"
   };
 
+  // Na página aberta do site, cada visita começa em branco (os exemplos
+  // aparecem só como dica dentro dos campos) e nada fica guardado.
+  function vazio() {
+    return { nome: "", idade: "", patrimonio: "", aporte: "", reajuste: "", taxa: "", taxaTipo: "anual",
+      periodo: "", periodoTipo: "anos", independencia: "", renda: "", modo: "renda", ateIdade: "90", custos: "", taxaSaque: "", heranca: "", cenarios: true, projetos: [] };
+  }
+  function inicial() { return publico ? vazio() : padrao(); }
   function padrao() {
     return { nome: "", idade: "30", patrimonio: "100.000", aporte: "2.000", reajuste: "", taxa: "6", taxaTipo: "anual",
       periodo: "40", periodoTipo: "anos", independencia: "60", renda: "10.000", modo: "renda", ateIdade: "90", custos: "", taxaSaque: "", heranca: "", cenarios: true, projetos: [] };
@@ -38,7 +45,7 @@ window.VHG_CURVA = (function () {
     return null;
   }
   var timer = null;
-  function guardar() { clearTimeout(timer); timer = setTimeout(function () { try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch (e) { } }, 400); }
+  function guardar() { if (publico) return; clearTimeout(timer); timer = setTimeout(function () { try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch (e) { } }, 400); }
 
   function esc(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function brl(v) { return (v < 0 ? "−" : "") + "R$ " + Math.round(Math.abs(v)).toLocaleString("pt-BR"); }
@@ -86,14 +93,14 @@ window.VHG_CURVA = (function () {
         '<div class="eyebrow">CURVA DE LIBERDADE FINANCEIRA</div>' +
         '<label class="campo cv-campo"><span>' + (publico ? "Seu nome" : "Nome") + ' <i>(opcional, aparece no PDF)</i></span><input class="input" data-k="nome" data-texto value="' + esc(estado.nome) + '" placeholder="' + (publico ? "Como você quer aparecer no PDF" : "Nome do cliente") + '"></label>' +
         '<div class="cv-sec">Hoje</div>' +
-        '<div class="cv-par">' + campo("idade", "Idade", { suf: "anos" }) + campo("patrimonio", "Patrimônio investido", { pre: "R$" }) + '</div>' +
+        '<div class="cv-par">' + campo("idade", "Idade", { suf: "anos", ph: "30" }) + campo("patrimonio", "Patrimônio investido", { pre: "R$", ph: "100.000" }) + '</div>' +
         '<div class="cv-sec">Acumulação</div>' +
-        '<div class="cv-par">' + campo("aporte", "Aporte por mês", { pre: "R$" }) + campo("reajuste", "Reajuste do aporte", { suf: "% a.a.", opc: true, ph: "0" }) + '</div>' +
-        campo("taxa", "Taxa de juros", { suf: "%", toggle: toggle("taxaTipo", [["anual", "ao ano"], ["mensal", "ao mês"]]) }) +
+        '<div class="cv-par">' + campo("aporte", "Aporte por mês", { pre: "R$", ph: "2.000" }) + campo("reajuste", "Reajuste do aporte", { suf: "% a.a.", opc: true, ph: "0" }) + '</div>' +
+        campo("taxa", "Taxa de juros", { suf: "%", ph: "6", toggle: toggle("taxaTipo", [["anual", "ao ano"], ["mensal", "ao mês"]]) }) +
         campo("custos", "Custos e IR sobre o rendimento", { suf: "%", opc: true, ph: "0", dica: "Sai do rendimento antes da projeção. 15% aproxima o IR da renda fixa de longo prazo." }) +
-        campo("periodo", "Período da análise", { toggle: toggle("periodoTipo", [["anos", "anos"], ["meses", "meses"]]) }) +
+        campo("periodo", "Período da análise", { ph: "40", toggle: toggle("periodoTipo", [["anos", "anos"], ["meses", "meses"]]) }) +
         '<div class="cv-sec">Independência <i>(opcional)</i></div>' +
-        '<div class="cv-par">' + campo("independencia", "Parar de aportar aos", { suf: "anos", ph: "60" }) + campo("renda", "Renda desejada por mês", { pre: "R$" }) + '</div>' +
+        '<div class="cv-par">' + campo("independencia", "Parar de aportar aos", { suf: "anos", ph: "60" }) + campo("renda", "Renda desejada por mês", { pre: "R$", ph: "10.000" }) + '</div>' +
         '<div class="campo cv-campo"><span>Na independência</span><div class="cv-modo">' + toggle("modo", [["renda", "Viver só da renda"], ["consumir", "Consumir o patrimônio"]]) + '</div>' +
           '<small>' + (estado.modo === "consumir" ? "O patrimônio é usado aos poucos e acaba na idade abaixo." : "Vive só dos rendimentos: o patrimônio não diminui (renda perpétua).") + '</small></div>' +
         (estado.modo === "consumir"
@@ -103,7 +110,8 @@ window.VHG_CURVA = (function () {
         '<div class="cv-projs" id="cv-projs">' + estado.projetos.map(linhaProjeto).join("") + '</div>' +
         '<button type="button" class="btn btn-linha cv-add" data-add>+ ADICIONAR PROJETO</button>' +
         '<label class="cv-check"><input type="checkbox" data-cenarios' + (estado.cenarios ? " checked" : "") + '> Mostrar cenários com 2 p.p. a menos e a mais na taxa</label>' +
-        '<button type="button" class="link-discreto cv-limpar" data-limpar>Recomeçar com os valores de exemplo</button>' +
+        '<div class="cv-limpar-bts"><button type="button" class="link-discreto cv-limpar" data-limpar="branco">' + (publico ? "Apagar e começar de novo" : "Deixar tudo em branco") + '</button>' +
+        (publico ? "" : '<button type="button" class="link-discreto cv-limpar" data-limpar="exemplo">Recomeçar com os valores de exemplo</button>') + '</div>' +
       '</div>' +
       '<div class="cv-res" id="cv-res"></div>' +
       '</div>';
@@ -113,6 +121,13 @@ window.VHG_CURVA = (function () {
 
   function atualizar() {
     var box = el.querySelector("#cv-res");
+    // em branco: espera a idade e algum valor antes de desenhar a curva
+    var idd = K.num(estado.idade);
+    if (!isFinite(idd) || !(K.num(estado.patrimonio) > 0 || K.num(estado.aporte) > 0)) {
+      ultimo = null;
+      box.innerHTML = '<div class="card cv-espera"><div class="eyebrow" style="margin-bottom:8px">SUA CURVA</div><p class="corpo">Preencha a sua idade e o patrimônio que já tem investido ou quanto consegue guardar por mês. A curva, os números e o PDF aparecem aqui na hora.</p></div>';
+      return;
+    }
     var r = ultimo = K.resultado(estado);
     // no celular, um gráfico mais estreito deixa os textos legíveis
     var larg = box.clientWidth || el.clientWidth || 760;
@@ -150,7 +165,8 @@ window.VHG_CURVA = (function () {
     var taxaA = b.taxaAnual;
     var custos = K.custosDe(estado);
     var premissa = "Taxa de " + pct(taxaA) + " ao ano (" + pct(Math.pow(1 + taxaA, 1 / 12) - 1, 3) + " ao mês)" +
-      (custos ? ", já sem " + pct(custos, 0) + " de custos e IR sobre os " + pct(K.taxaBrutaDe(estado)) + " brutos" : "") + ", constante em todo o período.";
+      (custos ? ", já sem " + pct(custos, 0) + " de custos e IR sobre os " + pct(K.taxaBrutaDe(estado)) + " brutos" : "") + ", constante em todo o período." +
+      (b.estendido ? " A análise vai até os " + idadeTxt(K.num(estado.idade) + b.meses / 12) + ", além do período digitado, para incluir todas as idades informadas." : "");
     if (K.num(estado.renda) > 0 && !r.fire && estado.modo === "consumir") premissa += " Para calcular o patrimônio necessário, informe a idade em que para de aportar e até quando consumir.";
     var avisos = [];
     var fimIdade = K.num(estado.idade) + b.meses / 12, indepN = K.num(estado.independencia);
@@ -417,6 +433,13 @@ window.VHG_CURVA = (function () {
         var de = K.num(el.querySelector('[data-zoom="de"]').value), ate = K.num(el.querySelector('[data-zoom="ate"]').value), jn = janela(ultimo, null);
         if (!isFinite(de)) de = jn.x0; if (!isFinite(ate)) ate = jn.x1;
         if (ate < de) { var t = de; de = ate; ate = t; }
+        // pediu para ver além do fim da análise: estende o período até lá
+        if (ate > jn.x1 + 1e-9 && ate <= K.num(estado.idade) + 100) {
+          var anos = ate - K.num(estado.idade);
+          estado.periodo = fmtCampo(estado.periodoTipo === "meses" ? Math.round(anos * 12) : Math.round(anos * 10) / 10); guardar();
+          var cp = el.querySelector('[data-k="periodo"]'); if (cp) cp.value = estado.periodo;
+          ultimo = K.resultado(estado); jn = janela(ultimo, null);
+        }
         zoom = (de <= jn.x0 + 1e-9 && ate >= jn.x1 - 1e-9) || ate - de < 1 ? null : { de: de, ate: ate };
         atualizar();
       });
@@ -480,8 +503,8 @@ window.VHG_CURVA = (function () {
       }
       if (e.target.closest("[data-limpar]")) {
         var b = e.target.closest("[data-limpar]");
-        if (b.dataset.conf !== "1") { b.dataset.conf = "1"; b.textContent = "Clique de novo para apagar esta simulação"; setTimeout(function () { if (b.isConnected) { b.dataset.conf = ""; b.textContent = "Recomeçar com os valores de exemplo"; } }, 4000); return; }
-        estado = padrao(); guardar(); render();
+        if (b.dataset.conf !== "1") { var txt0 = b.textContent; b.dataset.conf = "1"; b.textContent = "Clique de novo para apagar esta simulação"; setTimeout(function () { if (b.isConnected) { b.dataset.conf = ""; b.textContent = txt0; } }, 4000); return; }
+        estado = b.dataset.limpar === "exemplo" ? padrao() : vazio(); zoom = null; guardar(); render();
       }
     });
   }
@@ -681,7 +704,7 @@ window.VHG_CURVA = (function () {
       el = alvo; publico = !!(opcoes && opcoes.publico);
       enviarFn = (opcoes && opcoes.enviar) || null;   // só no admin: envia o PDF para a área de um cliente
       if (publico) CHAVE = "vhg-curva-publica";
-      estado = carregar() || padrao(); render();
+      estado = (publico ? null : carregar()) || inicial(); render();
     },
     _estado: function () { return estado; }
   };
