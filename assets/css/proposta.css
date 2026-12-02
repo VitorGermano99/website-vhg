@@ -1,0 +1,37 @@
+/* ─────────────────────────────────────────────────────────────
+   proposta.css — aba "Proposta" do painel do admin
+   Reaproveita o layout da ATA (ata.css) e as peças de extratos.css.
+   ───────────────────────────────────────────────────────────── */
+.pr-servicos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .pr-servicos { grid-template-columns: 1fr; } }
+.pr-servico { text-align: left; background: #fff; border: 1px solid var(--linha-suave); border-radius: var(--r-md, 20px); padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; font: inherit; color: var(--texto-2); transition: border-color .15s, background .15s; }
+.pr-servico:hover { border-color: var(--petroleo); }
+.pr-servico small { font-size: 9.5px; letter-spacing: .18em; color: var(--cobre); font-weight: 600; }
+.pr-servico b { font-family: var(--serif); font-weight: 400; font-size: 21px; color: var(--petroleo); line-height: 1.15; }
+.pr-servico span { font-size: 12.5px; color: var(--texto-4); }
+.pr-servico.on { background: var(--petroleo); border-color: var(--petroleo); }
+.pr-servico.on b, .pr-servico.on span { color: var(--papel); }
+.pr-servico.on small { color: #D49B5C; }
+.pr-escolha { margin: 0; }
+#pr-detalhe { display: flex; flex-direction: column; gap: 18px; }
+.pr-entrada { position: relative; }
+.pr-entrada b { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 500; color: var(--texto-4); pointer-events: none; }
+.pr-entrada .input { padding-left: 46px; width: 100%; }
+.pr-valor { background: #fff; border: 1px solid var(--linha-suave); border-radius: var(--r-md, 20px); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.pr-valor .r, .pr-itens .r { font-size: 10px; font-weight: 600; letter-spacing: .2em; color: var(--texto-4); }
+.pr-valor .v { font-family: var(--serif); font-size: clamp(30px, 4vw, 38px); color: var(--petroleo); line-height: 1.1; margin-top: 4px; }
+.pr-valor .v small { font-family: var(--sans); font-size: 14px; color: var(--texto-4); margin-left: 6px; }
+.pr-de { font-size: 13px; color: var(--texto-4); margin-top: 4px; }
+.pr-de s { color: var(--texto-4); }
+.pr-det { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; border-top: 1px solid var(--linha-suave); padding-top: 12px; }
+.pr-det span { display: block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-4); }
+.pr-det b { font-size: 14px; font-weight: 600; color: var(--texto-2); }
+.pr-cond { margin: 0; padding-left: 18px; font-size: 14px; color: var(--texto-2); line-height: 1.55; }
+.pr-falta { font-size: 14px; color: var(--texto-3); }
+.pr-desc-check { margin: 0; }
+.pr-desc { margin: 0; max-width: 320px; }
+.pr-itens { padding: 4px 2px; }
+.pr-itens p { margin: 8px 0 10px; font-size: 14px; color: var(--texto-3); line-height: 1.55; }
+.pr-itens-t { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--cobre); margin-bottom: 6px; }
+.pr-itens ul { margin: 0; padding-left: 18px; font-size: 14px; color: var(--texto-2); line-height: 1.7; }
+.ata-form .pr-obs { min-height: 90px; resize: vertical; }
