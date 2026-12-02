@@ -42,9 +42,29 @@ window.VHG_CURVA_CALC = (function () {
   function taxaAnualDe(e, deltaPP) { return taxaBrutaDe(e) * (1 - custosDe(e)) + (deltaPP || 0) / 100; }
   function mensal(anual) { return Math.pow(1 + anual, 1 / 12) - 1; }
 
-  function mesesDoPeriodo(e) {
+  function mesesDigitados(e) {
     var p = Math.max(0, n0(e.periodo));
-    return Math.min(1200, Math.round(e.periodoTipo === "meses" ? p : p * 12));
+    return Math.round(e.periodoTipo === "meses" ? p : p * 12);
+  }
+  // Idade mais distante que o usuário digitou em algum campo (independência,
+  // consumir até, projetos de vida). A análise vai pelo menos até ela, para
+  // nenhuma idade ficar de fora do gráfico só porque o período acabou antes.
+  function idadeMaisDistante(e) {
+    var idade = n0(e.idade), fim = idade, indep = num(e.independencia), ate = num(e.ateIdade);
+    if (isFinite(indep) && indep > idade) {
+      fim = Math.max(fim, indep);
+      if (n0(e.renda) > 0) fim = Math.max(fim, e.modo === "consumir" && isFinite(ate) && ate > indep ? ate : indep + 10);
+    }
+    (e.projetos || []).forEach(function (p) {
+      var q = num(p.idade);
+      if (!isFinite(q) || !n0(p.valor)) return;
+      fim = Math.max(fim, q + (p.recorrencia === "mensal" ? Math.max(1, Math.round(n0(p.meses, 1))) / 12 : 0));
+    });
+    return fim;
+  }
+  function mesesDoPeriodo(e) {
+    var auto = Math.ceil((idadeMaisDistante(e) - n0(e.idade)) * 12 - 1e-9);
+    return Math.min(1200, Math.max(mesesDigitados(e), auto));
   }
 
   // Projetos → lista de { mes, valor } (valor negativo = saída)
@@ -84,7 +104,7 @@ window.VHG_CURVA_CALC = (function () {
       if (P < 0) { if (esgotou === null) esgotou = m; P = 0; }
       serie.push({ m: m, idade: idM, p: P, investido: investido, juros: juros, aportado: aportado, retirado: retirado, projetos: projetos, renda: !acumulando });
     }
-    return { serie: serie, final: P, investido: investido, aportado: aportado, juros: juros, retirado: retirado, projetos: projetos, esgotou: esgotou, taxaAnual: taxaAnualDe(e, opcoes.deltaPP), meses: N };
+    return { serie: serie, estendido: N > mesesDigitados(e), final: P, investido: investido, aportado: aportado, juros: juros, retirado: retirado, projetos: projetos, esgotou: esgotou, taxaAnual: taxaAnualDe(e, opcoes.deltaPP), meses: N };
   }
 
   // Patrimônio necessário na independência. modo: "renda" ou "consumir"
