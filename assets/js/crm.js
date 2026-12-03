@@ -53,7 +53,7 @@ window.VHG_CRM = (function () {
   ];
 
   var el, c, pessoas = [], contas = [], statusConta = {}, carregado = false, erroTabela = null;
-  var ui = { vista: "funil", busca: "", filtro: "todos", verFeitas: false, lista: null };
+  var ui = { vista: "funil", busca: "", filtro: "todos", verFeitas: false, lista: null, addPend: null };
 
   function esc(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(.*?\)|\*/g, " ").replace(/[^a-z0-9]+/g, " ").trim(); }
@@ -267,37 +267,53 @@ window.VHG_CRM = (function () {
   }
 
   // ── Pendências ───────────────────────────────────────────────
+  // Cartões compactos em colunas (sem buracos), quem tem mais coisa aberta
+  // primeiro. O campo de nova pendência só aparece ao clicar em "+".
   function vistaPendencias() {
     var lista = filtradas().filter(function (p) { return p.etapa === "ativo" || abertas(p).length || (ui.verFeitas && (p.pendencias || []).length); });
-    lista.sort(function (a, b) { return (b.etapa === "ativo") - (a.etapa === "ativo") || ordenarNome(a, b); });
-    var total = 0; lista.forEach(function (p) { total += abertas(p).length; });
-    return '<div class="crm-base-topo"><div class="crm-pend-resumo"><b>' + total + "</b> " + (total === 1 ? "pendência aberta" : "pendências abertas") + " com " + lista.filter(function (p) { return abertas(p).length; }).length + " pessoas</div>" +
+    lista.sort(function (a, b) { return abertas(b).length - abertas(a).length || ordenarNome(a, b); });
+    var total = 0, com = 0; lista.forEach(function (p) { var n = abertas(p).length; total += n; if (n) com++; });
+    return '<div class="crm-base-topo"><div class="crm-pend-resumo"><b>' + total + "</b> " + (total === 1 ? "pendência aberta" : "pendências abertas") + " com " + com + (com === 1 ? " pessoa" : " pessoas") + "</div>" +
       '<label class="cv-check"><input type="checkbox" data-ver-feitas' + (ui.verFeitas ? " checked" : "") + "> Mostrar as concluídas</label></div>" +
       '<div class="crm-pends">' + lista.map(function (p) {
+        var n = abertas(p).length, aberto = ui.addPend === p.id;
         var itens = (p.pendencias || []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return ui.verFeitas || !o.x.feito; });
-        return '<div class="card crm-pend" data-pend-de="' + p.id + '"><div class="crm-pend-topo"><button type="button" class="crm-card-nome" data-abrir="' + p.id + '">' + esc(p.nome) + '</button><span class="crm-etapa e-' + p.etapa + '">' + NOME_ETAPA[p.etapa] + "</span></div>" +
-          '<ul class="crm-checks">' + itens.map(function (o) {
+        return '<div class="card crm-pend' + (n ? "" : " zerada") + '" data-pend-de="' + p.id + '"><div class="crm-pend-topo">' +
+          '<button type="button" class="crm-card-nome" data-abrir="' + p.id + '">' + esc(p.nome) + "</button>" +
+          '<span class="crm-pend-n' + (n ? "" : " ok") + '">' + (n ? n + (n > 1 ? " abertas" : " aberta") : "em dia") + "</span>" +
+          '<button type="button" class="crm-pend-add" data-pend-add="' + p.id + '" title="Nova pendência" aria-label="Nova pendência para ' + esc(p.nome) + '" aria-expanded="' + aberto + '">' + I.mais + "</button></div>" +
+          (itens.length ? '<ul class="crm-checks">' + itens.map(function (o) {
             return '<li class="' + (o.x.feito ? "feito" : "") + '"><label><input type="checkbox" data-check="' + o.i + '"' + (o.x.feito ? " checked" : "") + "><span>" + esc(o.x.texto) + "</span></label>" +
               (o.x.feito && o.x.feito_em ? '<small>feito em ' + dataBR(o.x.feito_em) + "</small>" : "") + "</li>";
-          }).join("") + (itens.length ? "" : '<li class="nada">Nada pendente.</li>') + "</ul>" +
-          '<form class="crm-nova-pend" data-nova-pend><input class="input" placeholder="Nova pendência e Enter" aria-label="Nova pendência para ' + esc(p.nome) + '"><button type="submit" class="btn btn-linha" aria-label="Adicionar">' + I.mais + "</button></form></div>";
+          }).join("") + "</ul>" : "") +
+          (aberto ? '<form class="crm-nova-pend" data-nova-pend><input class="input" placeholder="Nova pendência e Enter" aria-label="Nova pendência para ' + esc(p.nome) + '"></form>' : "") + "</div>";
       }).join("") + "</div>" + (lista.length ? "" : '<div class="vazio-tab">Nenhum cliente ativo ou pendência aberta.</div>');
   }
 
   // ── Oportunidades e riscos ───────────────────────────────────
+  // Em cima, o resumo de cada lista (clicável para filtrar). Embaixo, uma
+  // linha por pessoa com as oportunidades em verde e os riscos em vermelho.
   function vistaOportunidades() {
-    var lista = filtradas().filter(naBase);
-    function grupo(risco) {
-      return '<div class="crm-ops-sec' + (risco ? " risco" : " oport") + '">' + (risco ? "Riscos" : "Oportunidades") + "</div>" +
-        '<div class="crm-ops">' + LISTAS.filter(function (l) { return !!l.risco === risco; }).map(cartaoLista).join("") + "</div>";
+    var lista = filtradas().filter(naBase), sel = LISTAS.filter(function (l) { return l.id === ui.lista; })[0] || null;
+    function tiles(risco) {
+      return '<div class="crm-ox-grupo ' + (risco ? "risco" : "oport") + '"><div class="crm-ops-sec ' + (risco ? "risco" : "oport") + '">' + (risco ? "Riscos" : "Oportunidades") + "</div><div class=\"crm-ox-tiles\">" +
+        LISTAS.filter(function (l) { return !!l.risco === risco; }).map(function (l) {
+          var n = lista.filter(l.f).length;
+          return '<button type="button" class="crm-ox-tile' + (sel === l ? " on" : "") + '" data-op-lista="' + l.id + '" aria-pressed="' + (sel === l) + '"><b>' + n + "</b><span>" + l.t + "</span></button>";
+        }).join("") + "</div></div>";
     }
-    function cartaoLista(l) {
-      var ps = lista.filter(l.f).sort(ordenarNome);
-      return '<div class="card crm-op' + (l.risco ? " risco" : "") + '"><div class="crm-op-t">' + l.t + '<span class="cont">' + ps.length + "</span></div>" +
-        (l.d ? '<div class="crm-op-d">' + l.d + "</div>" : "") +
-        '<div class="crm-op-nomes">' + (ps.length ? ps.map(function (p) { return '<button type="button" data-abrir="' + p.id + '">' + esc(p.nome) + "</button>"; }).join("") : '<span class="nada">Ninguém</span>') + "</div></div>";
-    }
-    return grupo(false) + grupo(true) +
+    var linhas = lista.map(function (p) {
+      return { p: p, op: LISTAS.filter(function (l) { return !l.risco && l.f(p); }), ri: LISTAS.filter(function (l) { return l.risco && l.f(p); }) };
+    }).filter(function (x) { return sel ? sel.f(x.p) : x.op.length || x.ri.length; });
+    linhas.sort(function (a, b) { return b.ri.length - a.ri.length || b.op.length - a.op.length || ordenarNome(a.p, b.p); });
+    function pills(ls, cls) { return ls.map(function (l) { return '<span class="crm-ox-pill ' + cls + (sel === l ? " on" : "") + '">' + l.t + "</span>"; }).join(""); }
+    return '<div class="crm-ox-topo">' + tiles(false) + tiles(true) + "</div>" +
+      '<div class="crm-ox-filtro">' + (sel ? "Mostrando <b>" + linhas.length + "</b> em <b>" + sel.t + '</b><button type="button" class="link-discreto" data-op-lista="">Ver todos</button>' : "<b>" + linhas.length + "</b> pessoas com alguma oportunidade ou risco · clique num número para filtrar") + "</div>" +
+      '<div class="card crm-tab-card"><div class="crm-tab-scroll"><table class="crm-tab crm-ox-tab"><thead><tr><th class="nome">Nome</th><th>Oportunidades</th><th>Riscos</th></tr></thead><tbody>' +
+      linhas.map(function (x) {
+        return '<tr><td class="nome"><button type="button" data-abrir="' + x.p.id + '">' + esc(x.p.nome) + "</button></td><td>" + (pills(x.op, "op") || '<span class="crm-ox-nada">—</span>') + "</td><td>" + (pills(x.ri, "ri") || '<span class="crm-ox-nada">—</span>') + "</td></tr>";
+      }).join("") + (linhas.length ? "" : '<tr><td colspan="3" class="vazio-linha">Ninguém nesta lista.</td></tr>') +
+      "</tbody></table></div></div>" +
       '<p class="crm-dica">Investors Trust e Consórcio são marcados na ficha de cada pessoa ou na aba Base.</p>';
   }
 
@@ -351,6 +367,13 @@ window.VHG_CRM = (function () {
         salvar(p, o);
       });
     });
+    v.querySelectorAll("[data-op-lista]").forEach(function (b) { b.addEventListener("click", function () { ui.lista = b.dataset.opLista && ui.lista !== b.dataset.opLista ? b.dataset.opLista : null; renderVista(); }); });
+    v.querySelectorAll("[data-pend-add]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        ui.addPend = ui.addPend === b.dataset.pendAdd ? null : b.dataset.pendAdd; renderVista();
+        var f = el.querySelector('[data-pend-de="' + b.dataset.pendAdd + '"] [data-nova-pend] input'); if (f) f.focus();
+      });
+    });
     var vf = v.querySelector("[data-ver-feitas]"); if (vf) vf.addEventListener("change", function () { ui.verFeitas = vf.checked; renderVista(); });
     v.querySelectorAll("[data-pend-de]").forEach(function (card) {
       var p = porId(card.dataset.pendDe);
@@ -361,7 +384,9 @@ window.VHG_CRM = (function () {
           salvar(p, { pendencias: l });
         });
       });
-      card.querySelector("[data-nova-pend]").addEventListener("submit", function (e) {
+      var fp = card.querySelector("[data-nova-pend]");
+      if (fp) fp.querySelector("input").addEventListener("keydown", function (e) { if (e.key === "Escape") { ui.addPend = null; renderVista(); } });
+      if (fp) fp.addEventListener("submit", function (e) {
         e.preventDefault();
         var inp = e.target.querySelector("input"), t = inp.value.trim(); if (!t) return;
         salvar(p, { pendencias: (p.pendencias || []).concat([{ texto: t, feito: false, em: hoje() }]) }).then(function () {
