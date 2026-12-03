@@ -19,12 +19,27 @@
 <link rel="stylesheet" href="assets/css/crm.css?v=5">
 <link rel="stylesheet" href="assets/css/arquivos.css?v=1">
 <style>
-  .abas { display: inline-flex; gap: 2px; padding: 4px; margin-bottom: 28px; flex-wrap: wrap; background: var(--papel-claro); border: 1px solid rgba(18,59,71,.09); border-radius: 999px; }
-  .abas button { background: none; border: none; border-radius: 999px; padding: 0 20px; font-size: 12px; font-weight: 600; letter-spacing: .14em; color: var(--texto-4); cursor: pointer; min-height: 42px; transition: background-color .2s, color .2s; }
-  .abas button:hover { color: var(--petroleo); }
-  .abas button.on { background: var(--petroleo); color: var(--papel); box-shadow: 0 6px 16px -8px rgba(18,59,71,.6); }
+  /* Ferramentas do admin: dois grupos de botões com ícone, largura toda */
+  .abas { display: grid; grid-template-columns: 4fr 3fr; gap: 14px; margin-bottom: 30px; }
+  .abas-grupo { background: var(--papel-claro); border: 1px solid rgba(18,59,71,.09); border-radius: 24px; padding: 10px; min-width: 0; }
+  .abas-rot { font-size: 10px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--texto-4); padding: 2px 8px 8px; }
+  .abas-lista { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .abas .aba { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; background: none; border: 1px solid transparent; border-radius: 16px; padding: 10px 12px; cursor: pointer; color: var(--petroleo); font: inherit; min-width: 0; transition: background-color .2s, color .2s, border-color .2s; }
+  .abas .aba svg { flex: none; color: var(--cobre); }
+  .abas .aba-tx { display: flex; flex-direction: column; min-width: 0; }
+  .abas .aba b { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .abas .aba small { font-size: 11.5px; line-height: 1.3; color: var(--texto-4); margin-top: 2px; }
+  .abas .aba:hover { background: #fff; border-color: rgba(18,59,71,.12); }
+  .abas .aba.on { background: var(--petroleo); color: var(--papel); box-shadow: 0 8px 18px -10px rgba(18,59,71,.7); }
+  .abas .aba.on svg { color: #D49B5C; }
+  .abas .aba.on small { color: rgba(242,237,228,.7); }
   .abas .cont { font-feature-settings: 'tnum'; color: var(--cobre); margin-left: 6px; }
-  @media (max-width: 760px) { .abas { display: flex; flex-wrap: nowrap; } .abas button { flex: 1 1 auto; padding: 0 10px; letter-spacing: .08em; font-size: 11px; white-space: nowrap; } .abas .cont { margin-left: 4px; } }
+  @media (max-width: 1100px) { .abas { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) {
+    .abas-lista { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .abas .aba { flex-direction: row; align-items: center; padding: 9px 10px; gap: 8px; }
+    .abas .aba small { display: none; }
+  }
   .selo { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; white-space: nowrap; }
   .acoes-linha { display: flex; gap: 6px; flex-wrap: wrap; }
   .tabela select { border: 1px solid var(--linha); background: var(--branco); padding: 7px 10px; font-size: 13px; color: var(--petroleo-escuro); border-radius: 999px; }
@@ -66,17 +81,22 @@
       <button type="button" class="btn btn-linha" id="sair">SAIR</button>
     </div>
 
+    <nav class="abas" role="tablist" aria-label="Ferramentas do admin">
+      <div class="abas-grupo"><div class="abas-rot">Clientes</div><div class="abas-lista">
+      <button type="button" class="aba on" data-aba="clientes" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg><span class="aba-tx"><b>Clientes<span class="cont" id="n-clientes"></span></b><small>Fichas e contratos</small></span></button>
+      <button type="button" class="aba" data-aba="crm" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg><span class="aba-tx"><b>CRM</b><small>Funil e base</small></span></button>
+      <button type="button" class="aba" data-aba="proposta" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span class="aba-tx"><b>Proposta</b><small>Valor do serviço</small></span></button>
+      <button type="button" class="aba" data-aba="ata" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10l1.5 1.5L14 8M9 16h6"/></svg><span class="aba-tx"><b>ATA</b><small>Resumo da reunião</small></span></button>
+      </div></div>
+      <div class="abas-grupo"><div class="abas-rot">Ferramentas</div><div class="abas-lista">
+      <button type="button" class="aba" data-aba="curva" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M4 17c4-1 6-4 8-8s4-5 8-6"/></svg><span class="aba-tx"><b>Curva</b><small>Liberdade financeira</small></span></button>
+      <button type="button" class="aba" data-aba="extratos" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="aba-tx"><b>Extratos</b><small>Análise de gastos</small></span></button>
+      <button type="button" class="aba" data-aba="instagram" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".6" fill="currentColor"/></svg><span class="aba-tx"><b>Instagram</b><small>Posts da marca</small></span></button>
+      </div></div>
+    </nav>
+
     <div class="duas-colunas">
       <div class="principal" style="flex-basis:640px">
-        <div class="abas" role="tablist">
-          <button type="button" class="on" data-aba="clientes" role="tab">CLIENTES<span class="cont" id="n-clientes"></span></button>
-          <button type="button" data-aba="instagram" role="tab">INSTAGRAM</button>
-          <button type="button" data-aba="crm" role="tab">CRM</button>
-          <button type="button" data-aba="extratos" role="tab">EXTRATOS</button>
-          <button type="button" data-aba="proposta" role="tab">PROPOSTA</button>
-          <button type="button" data-aba="ata" role="tab">ATA</button>
-          <button type="button" data-aba="curva" role="tab">CURVA</button>
-        </div>
         <div class="erro" id="erro" role="alert" hidden style="margin-bottom:18px"></div>
         <div id="aba-clientes"></div>
         <div id="aba-instagram" hidden></div>
