@@ -53,7 +53,7 @@ window.VHG_CRM = (function () {
   ];
 
   var el, c, pessoas = [], contas = [], statusConta = {}, carregado = false, erroTabela = null;
-  var ui = { vista: "funil", busca: "", filtro: "todos", verFeitas: false, lista: null, addPend: null };
+  var ui = { vista: "funil", busca: "", filtro: "todos", verFeitas: false, lista: null, pendSel: null };
 
   function esc(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(.*?\)|\*/g, " ").replace(/[^a-z0-9]+/g, " ").trim(); }
@@ -267,27 +267,45 @@ window.VHG_CRM = (function () {
   }
 
   // ── Pendências ───────────────────────────────────────────────
-  // Cartões compactos em colunas (sem buracos), quem tem mais coisa aberta
-  // primeiro. O campo de nova pendência só aparece ao clicar em "+".
+  // Caixa de tarefas: pessoas à esquerda (quem tem mais coisa aberta
+  // primeiro) e, à direita, as pendências de quem foi escolhido, ou de
+  // todos numa lista corrida.
   function vistaPendencias() {
     var lista = filtradas().filter(function (p) { return p.etapa === "ativo" || abertas(p).length || (ui.verFeitas && (p.pendencias || []).length); });
     lista.sort(function (a, b) { return abertas(b).length - abertas(a).length || ordenarNome(a, b); });
     var total = 0, com = 0; lista.forEach(function (p) { var n = abertas(p).length; total += n; if (n) com++; });
+    var sel = ui.pendSel && lista.filter(function (p) { return p.id === ui.pendSel; })[0];
+    if (!lista.length) return '<div class="vazio-tab">Nenhum cliente ativo ou pendência aberta.</div>';
+    function itens(p) {
+      return (p.pendencias || []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return ui.verFeitas || !o.x.feito; });
+    }
+    function linhaItem(p, o) {
+      return '<li class="' + (o.x.feito ? "feito" : "") + '" data-pend-de="' + p.id + '"><label><input type="checkbox" data-check="' + o.i + '"' + (o.x.feito ? " checked" : "") + "><span>" + esc(o.x.texto) + "</span></label>" +
+        '<small>' + (o.x.feito && o.x.feito_em ? "feito em " + dataBR(o.x.feito_em) : o.x.em ? "desde " + dataBR(o.x.em).slice(0, 5) : "") + "</small></li>";
+    }
+    var esquerda = '<nav class="card crm-px-pessoas" aria-label="Pessoas">' +
+      '<button type="button" class="crm-px-p' + (sel ? "" : " on") + '" data-pend-sel=""><span>Todas as pendências</span><b>' + total + "</b></button>" +
+      lista.map(function (p) {
+        var n = abertas(p).length;
+        return '<button type="button" class="crm-px-p' + (sel === p ? " on" : "") + (n ? "" : " zero") + '" data-pend-sel="' + p.id + '"><span>' + esc(p.nome) + "</span><b>" + (n || "✓") + "</b></button>";
+      }).join("") + "</nav>";
+    var direita;
+    if (sel) {
+      var its = itens(sel);
+      direita = '<div class="card crm-px-painel"><div class="crm-px-cab"><div><div class="crm-px-nome">' + esc(sel.nome) + '</div><div class="crm-px-sub"><span class="crm-etapa e-' + sel.etapa + '">' + NOME_ETAPA[sel.etapa] + "</span> " +
+        abertas(sel).length + (abertas(sel).length === 1 ? " pendência aberta" : " pendências abertas") + '</div></div><button type="button" class="btn btn-linha crm-px-ficha" data-abrir="' + sel.id + '">ABRIR FICHA</button></div>' +
+        '<form class="crm-nova-pend crm-px-nova" data-nova-pend="' + sel.id + '"><input class="input" placeholder="Nova pendência para ' + esc(sel.nome.split(" ")[0]) + ' e Enter" aria-label="Nova pendência"></form>' +
+        (its.length ? '<ul class="crm-checks crm-px-lista">' + its.map(function (o) { return linhaItem(sel, o); }).join("") + "</ul>" : '<p class="crm-px-vazio">Nada pendente. ✓</p>') + "</div>";
+    } else {
+      var comItens = lista.filter(function (p) { return itens(p).length; });
+      direita = '<div class="card crm-px-painel">' + (comItens.length ? comItens.map(function (p) {
+        return '<div class="crm-px-grupo"><button type="button" class="crm-px-gt" data-pend-sel="' + p.id + '">' + esc(p.nome) + " <span>" + abertas(p).length + "</span></button>" +
+          '<ul class="crm-checks crm-px-lista">' + itens(p).map(function (o) { return linhaItem(p, o); }).join("") + "</ul></div>";
+      }).join("") : '<p class="crm-px-vazio">Nada pendente. ✓</p>') + "</div>";
+    }
     return '<div class="crm-base-topo"><div class="crm-pend-resumo"><b>' + total + "</b> " + (total === 1 ? "pendência aberta" : "pendências abertas") + " com " + com + (com === 1 ? " pessoa" : " pessoas") + "</div>" +
       '<label class="cv-check"><input type="checkbox" data-ver-feitas' + (ui.verFeitas ? " checked" : "") + "> Mostrar as concluídas</label></div>" +
-      '<div class="crm-pends">' + lista.map(function (p) {
-        var n = abertas(p).length, aberto = ui.addPend === p.id;
-        var itens = (p.pendencias || []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return ui.verFeitas || !o.x.feito; });
-        return '<div class="card crm-pend' + (n ? "" : " zerada") + '" data-pend-de="' + p.id + '"><div class="crm-pend-topo">' +
-          '<button type="button" class="crm-card-nome" data-abrir="' + p.id + '">' + esc(p.nome) + "</button>" +
-          '<span class="crm-pend-n' + (n ? "" : " ok") + '">' + (n ? n + (n > 1 ? " abertas" : " aberta") : "em dia") + "</span>" +
-          '<button type="button" class="crm-pend-add" data-pend-add="' + p.id + '" title="Nova pendência" aria-label="Nova pendência para ' + esc(p.nome) + '" aria-expanded="' + aberto + '">' + I.mais + "</button></div>" +
-          (itens.length ? '<ul class="crm-checks">' + itens.map(function (o) {
-            return '<li class="' + (o.x.feito ? "feito" : "") + '"><label><input type="checkbox" data-check="' + o.i + '"' + (o.x.feito ? " checked" : "") + "><span>" + esc(o.x.texto) + "</span></label>" +
-              (o.x.feito && o.x.feito_em ? '<small>feito em ' + dataBR(o.x.feito_em) + "</small>" : "") + "</li>";
-          }).join("") + "</ul>" : "") +
-          (aberto ? '<form class="crm-nova-pend" data-nova-pend><input class="input" placeholder="Nova pendência e Enter" aria-label="Nova pendência para ' + esc(p.nome) + '"></form>' : "") + "</div>";
-      }).join("") + "</div>" + (lista.length ? "" : '<div class="vazio-tab">Nenhum cliente ativo ou pendência aberta.</div>');
+      '<div class="crm-px">' + esquerda + direita + "</div>";
   }
 
   // ── Oportunidades e riscos ───────────────────────────────────
@@ -368,29 +386,27 @@ window.VHG_CRM = (function () {
       });
     });
     v.querySelectorAll("[data-op-lista]").forEach(function (b) { b.addEventListener("click", function () { ui.lista = b.dataset.opLista && ui.lista !== b.dataset.opLista ? b.dataset.opLista : null; renderVista(); }); });
-    v.querySelectorAll("[data-pend-add]").forEach(function (b) {
+    v.querySelectorAll("[data-pend-sel]").forEach(function (b) {
       b.addEventListener("click", function () {
-        ui.addPend = ui.addPend === b.dataset.pendAdd ? null : b.dataset.pendAdd; renderVista();
-        var f = el.querySelector('[data-pend-de="' + b.dataset.pendAdd + '"] [data-nova-pend] input'); if (f) f.focus();
+        ui.pendSel = b.dataset.pendSel || null; renderVista();
+        var f = el.querySelector(".crm-px-nova input"); if (f && window.innerWidth > 860) f.focus();
       });
     });
     var vf = v.querySelector("[data-ver-feitas]"); if (vf) vf.addEventListener("change", function () { ui.verFeitas = vf.checked; renderVista(); });
-    v.querySelectorAll("[data-pend-de]").forEach(function (card) {
-      var p = porId(card.dataset.pendDe);
-      card.querySelectorAll("[data-check]").forEach(function (cb) {
-        cb.addEventListener("change", function () {
-          var l = (p.pendencias || []).map(function (x) { return Object.assign({}, x); }), it = l[Number(cb.dataset.check)];
-          it.feito = cb.checked; if (cb.checked) it.feito_em = hoje(); else delete it.feito_em;
-          salvar(p, { pendencias: l });
-        });
+    v.querySelectorAll("li[data-pend-de] [data-check]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        var p = porId(cb.closest("[data-pend-de]").dataset.pendDe);
+        var l = (p.pendencias || []).map(function (x) { return Object.assign({}, x); }), it = l[Number(cb.dataset.check)];
+        it.feito = cb.checked; if (cb.checked) it.feito_em = hoje(); else delete it.feito_em;
+        salvar(p, { pendencias: l });
       });
-      var fp = card.querySelector("[data-nova-pend]");
-      if (fp) fp.querySelector("input").addEventListener("keydown", function (e) { if (e.key === "Escape") { ui.addPend = null; renderVista(); } });
-      if (fp) fp.addEventListener("submit", function (e) {
+    });
+    v.querySelectorAll("form[data-nova-pend]").forEach(function (f) {
+      f.addEventListener("submit", function (e) {
         e.preventDefault();
-        var inp = e.target.querySelector("input"), t = inp.value.trim(); if (!t) return;
+        var p = porId(f.dataset.novaPend), inp = f.querySelector("input"), t = inp.value.trim(); if (!t || !p) return;
         salvar(p, { pendencias: (p.pendencias || []).concat([{ texto: t, feito: false, em: hoje() }]) }).then(function () {
-          var novo = el.querySelector('[data-pend-de="' + p.id + '"] [data-nova-pend] input'); if (novo) novo.focus();
+          var novo = el.querySelector(".crm-px-nova input"); if (novo) novo.focus();
         });
       });
     });
