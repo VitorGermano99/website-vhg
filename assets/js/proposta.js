@@ -155,14 +155,15 @@ window.VHG_PROPOSTA = (function () {
       '</div>' +
       '<aside class="ata-lado">' +
         '<div class="card-escuro"><div class="eyebrow cobre">GERAR A PROPOSTA</div><div class="ext-baixar">' +
-          '<button type="button" class="prim" data-pdf>' + I.file + '<span class="tx"><b>Baixar proposta em PDF</b><span>No visual VHG, para o cliente</span></span>' + I.down + '</button></div>' +
+          '<button type="button" class="prim" data-pdf>' + I.file + '<span class="tx"><b>Baixar proposta em PDF</b><span>No visual VHG, para o cliente</span></span>' + I.down + '</button>' +
+          '<button type="button" data-etapas>' + I.file + '<span class="tx"><b>Etapas do planejamento</b><span>PDF para mandar junto com a proposta</span></span>' + I.down + '</button></div>' +
           '<div class="ext-status" data-status role="status"></div>' +
           '<div class="ext-nota">' + I.lock + '<span>O PDF é criado aqui no navegador e vai direto para Downloads. Nada fica salvo no site.</span></div></div>' +
         '<div class="card ata-dicas"><div class="eyebrow" style="letter-spacing:.22em">COMO FUNCIONA</div><ol class="ext-passos">' +
           '<li>Escolha o serviço: o valor e o que está incluído vêm do site.</li>' +
           '<li>No <b>Patrimonial</b>, digite o patrimônio aplicado e a taxa sai da faixa.</li>' +
           '<li>Para um valor especial, marque <b>Aplicar desconto</b> e digite o valor que vai cobrar.</li></ol>' +
-          '<button type="button" class="btn btn-linha ata-nova" data-nova>NOVA PROPOSTA</button></div>' +
+                    '<button type="button" class="btn btn-linha ata-nova" data-nova>NOVA PROPOSTA</button></div>' +
       '</aside></div>';
     ligar();
     detalhe();
@@ -207,6 +208,11 @@ window.VHG_PROPOSTA = (function () {
         el.querySelectorAll("[data-servico]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
         detalhe();
       });
+    });
+    el.querySelector("[data-etapas]").addEventListener("click", function () {
+      var a = document.createElement("a");
+      a.href = "assets/docs/etapas-do-planejamento-vhg.pdf"; a.download = "Etapas do planejamento - VHG.pdf";
+      document.body.appendChild(a); a.click(); a.remove();
     });
     el.querySelector("[data-nova]").addEventListener("click", function () {
       if (!vazio() && !confirmarNova()) return;
