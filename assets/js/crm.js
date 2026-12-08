@@ -52,6 +52,25 @@ window.VHG_CRM = (function () {
     { id: "cons", t: "Consórcio", d: "Risco: produto vendido pelo escritório", risco: 1, f: function (p) { return p.consorcio; } }
   ];
 
+  // Processo comercial (documento interno do Vitor), passo a passo na ficha.
+  // Fica na coluna "processo" (supabase/9-processo-comercial.sql): { "3": "2026-12-08", ... }
+  var PASSOS = [
+    { t: "Prospecção", d: "Demanda espontânea, indicação ou geração ativa de demanda" },
+    { t: "Reunião comercial", d: "Apresentar o serviço e a história do Alexandre, explicar as etapas, alinhar expectativas e apresentar valores. Depois, mandar a proposta e o PDF das etapas" },
+    { t: "Follow-up comercial", d: "Se não responder, mandar a mensagem padrão", followup: true },
+    { t: "Cadastro e formalização", d: "Pedir o e-mail, criar a conta no site, enviar o acesso, pedir a ficha cadastral e a assinatura do contrato" },
+    { t: "Reunião de diagnóstico", d: "Agendar, fazer a reunião e preencher o diagnóstico" },
+    { t: "Registro nos CRMs", d: "Completar esta ficha e registrar no Excel como backup" },
+    { t: "Execução do planejamento", d: "Etapas da metodologia, reuniões, implementação e ajustes (ATA e Arquivos no painel)" },
+    { t: "Encerramento", d: "Registrar todo o histórico aqui e no Excel e finalizar formalmente" }
+  ];
+  function msgFollowup(nome) {
+    var primeiro = String(nome || "").trim().split(/\s+/)[0] || "[nome do cliente]";
+    return "Olá, " + primeiro + "! Tudo bem?\n\nPassando apenas para saber se você teve a oportunidade de refletir sobre nossa conversa e se faz sentido para você prosseguirmos com o planejamento financeiro.\n\nFico à disposição para esclarecer qualquer dúvida. Caso não seja o momento ideal, fique à vontade para me dizer também.\n\nObrigado!";
+  }
+  function temProcesso(p) { return p && p.processo && typeof p.processo === "object"; }
+  function proximoPasso(p) { for (var i = 0; i < PASSOS.length; i++) if (!p.processo[i]) return i; return -1; }
+
   var el, c, pessoas = [], contas = [], statusConta = {}, carregado = false, erroTabela = null;
   var ui = { vista: "funil", busca: "", filtro: "todos", verFeitas: false, lista: null, pendSel: null };
 
@@ -187,6 +206,10 @@ window.VHG_CRM = (function () {
     var i = ETAPAS.findIndex(function (e) { return e.id === p.etapa; }), pend = abertas(p).length, st = p.user_id && statusConta[p.user_id];
     var meta = [p.consultoria ? CONSULTORIA[p.consultoria] : "", p.origem || ""].filter(Boolean).join(" · ");
     var selos = [];
+    if (temProcesso(p) && p.etapa !== "encerrado") {
+      var px = proximoPasso(p);
+      if (px >= 0) selos.push('<span class="crm-selo passo" title="Próximo passo do processo comercial">Passo ' + px + " · " + PASSOS[px].t + "</span>");
+    }
     if (pend) selos.push('<span class="crm-selo">' + pend + (pend > 1 ? " pendências" : " pendência") + "</span>");
     if (p.investors_trust || p.consorcio) selos.push('<span class="crm-selo risco">risco</span>');
     if (p.etapa === "fechamento") {
@@ -367,6 +390,7 @@ window.VHG_CRM = (function () {
         var inp = f.querySelector("input"), nome = inp.value.trim(); if (!nome) return;
         inp.disabled = true;
         var o = vazia("prospeccao"); o.nome = nome; o.ordem = Date.now(); o.registro = [{ data: hoje(), texto: "Entrou no funil em Prospecção" }];
+        if (pessoas.some(temProcesso)) o.processo = { 0: hoje() }; else delete o.processo;
         var r = await db.criar(o);
         if (r.error) { inp.disabled = false; aviso("Não consegui adicionar " + nome + ": " + r.error.message, "erro"); return; }
         pessoas.push(r.data); renderVista();
@@ -433,7 +457,7 @@ window.VHG_CRM = (function () {
   }
   function vazia(etapa) {
     return { nome: "", etapa: etapa || "prospeccao", telefone: "", email: "", origem: "", user_id: null, consultoria: "", pagante: false, contato: true, rv: false, mont: "", seguro: false,
-      plan_tec: false, carteira: false, investors_trust: false, consorcio: false, risco_nota: "", historia: "", pendencias: [], registro: [] };
+      plan_tec: false, carteira: false, investors_trust: false, consorcio: false, risco_nota: "", historia: "", pendencias: [], registro: [], processo: {} };
   }
   function abrirFicha(p, etapa) {
     garantirDialogo();
@@ -462,6 +486,7 @@ window.VHG_CRM = (function () {
           '<label class="campo crm-largo"><span>Conta no site</span><select class="input" data-f="user_id">' + contaOps + "</select>" +
             (p.user_id ? '<small class="crm-conta-st">' + (st && st.contrato ? "Contrato assinado em " + dataBR(st.contrato) : st && st.ficha === "enviado" ? "Ficha enviada, contrato ainda não assinado" : st && st.ficha ? "Ficha em andamento" : "Ainda não começou a ficha") + "</small>" : "") + "</label>" +
         "</div>" +
+        blocoProcesso(p) +
         '<div class="crm-bloco"><div class="crm-bloco-t">Perguntas da base</div><div class="crm-sns">' +
           CAMPOS.map(function (x) {
             if (x.k === "mont") return '<div class="crm-sn-linha"><span>' + x.r + '<small>' + x.d + '</small></span><span class="cv-toggle">' + Object.keys(MONT).map(function (m) { return '<button type="button" data-mont="' + m + '" class="' + ((p.mont || "") === m ? "on" : "") + '">' + (m ? m.toUpperCase() : "Não") + "</button>"; }).join("") + "</span></div>";
@@ -485,6 +510,26 @@ window.VHG_CRM = (function () {
       "</form>";
     ligarFicha();
   }
+  function blocoProcesso(p) {
+    if (fichaAtual && !temProcesso(fichaAtual)) {
+      return '<div class="crm-bloco"><div class="crm-bloco-t">Processo comercial</div><p class="crm-proc-aviso">Para marcar os passos aqui, rode uma vez o arquivo <b>supabase/9-processo-comercial.sql</b> no Supabase (SQL Editor) e recarregue a página.</p></div>';
+    }
+    var feitos = PASSOS.filter(function (x, i) { return p.processo && p.processo[i]; }).length, prox = proximoPasso(p);
+    return '<div class="crm-bloco"><div class="crm-bloco-t crm-proc-t">Processo comercial <span>' + feitos + " de " + PASSOS.length + "</span></div>" +
+      '<div class="crm-proc-barra"><i style="width:' + Math.round(feitos / PASSOS.length * 100) + '%"></i></div>' +
+      '<ol class="crm-proc">' + PASSOS.map(function (x, i) {
+        var d = p.processo && p.processo[i];
+        var extra = "";
+        if (x.followup && !d) {
+          var link = p.telefone ? waLink(p.telefone) + "?text=" + encodeURIComponent(msgFollowup(p.nome)) : "";
+          extra = '<div class="crm-proc-acoes">' + (link ? '<a class="crm-proc-bt" href="' + link + '" target="_blank" rel="noopener">' + I.wa + " Enviar no WhatsApp</a>" : "") +
+            '<button type="button" class="crm-proc-bt" data-copiar-fu>Copiar mensagem</button></div>';
+        }
+        return '<li class="' + (d ? "feito" : i === prox ? "agora" : "") + '"><label><input type="checkbox" data-passo="' + i + '"' + (d ? " checked" : "") + ">" +
+          '<span class="crm-proc-n">' + i + "</span><span class=\"crm-proc-tx\"><b>" + x.t + "</b><small>" + x.d + "</small></span></label>" +
+          (d ? '<input type="date" class="crm-proc-data" data-passo-data="' + i + '" value="' + esc(d) + '" aria-label="Data em que o passo foi concluído">' : "") + extra + "</li>";
+      }).join("") + "</ol></div>";
+  }
   function lerCampos() {
     dlg.querySelectorAll("[data-f]").forEach(function (i) { rascunho[i.dataset.f] = i.dataset.f === "user_id" ? (i.value || null) : i.value; });
   }
@@ -495,6 +540,21 @@ window.VHG_CRM = (function () {
     dlg.querySelectorAll("[data-sn]").forEach(function (b) { b.addEventListener("click", function () { rascunho[b.dataset.sn] = b.dataset.v === "1"; redesenhar(); }); });
     dlg.querySelectorAll("[data-mont]").forEach(function (b) { b.addEventListener("click", function () { rascunho.mont = b.dataset.mont; redesenhar(); }); });
     dlg.querySelector('[data-f="user_id"]').addEventListener("change", redesenhar);
+    dlg.querySelectorAll("[data-passo]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        var i = cb.dataset.passo; rascunho.processo = rascunho.processo || {};
+        if (cb.checked) { rascunho.processo[i] = hoje(); rascunho.registro.push({ data: hoje(), texto: "Passo " + i + " concluído: " + PASSOS[i].t }); }
+        else delete rascunho.processo[i];
+        redesenhar();
+      });
+    });
+    dlg.querySelectorAll("[data-passo-data]").forEach(function (inp) { inp.addEventListener("change", function () { if (inp.value) rascunho.processo[inp.dataset.passoData] = inp.value; }); });
+    var cf = dlg.querySelector("[data-copiar-fu]");
+    if (cf) cf.addEventListener("click", function () {
+      lerCampos();
+      var t = msgFollowup(rascunho.nome);
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { cf.textContent = "Copiada ✓"; }, function () { window.prompt("Copie a mensagem:", t); });
+    });
     dlg.querySelectorAll("[data-fp]").forEach(function (cb) { cb.addEventListener("change", function () { var it = rascunho.pendencias[Number(cb.dataset.fp)]; it.feito = cb.checked; if (cb.checked) it.feito_em = hoje(); else delete it.feito_em; redesenhar(); }); });
     dlg.querySelectorAll("[data-fp-rem]").forEach(function (b) { b.addEventListener("click", function () { rascunho.pendencias.splice(Number(b.dataset.fpRem), 1); redesenhar(); }); });
     function addPend() { var i = dlg.querySelector("[data-fp-nova]"), t = i.value.trim(); if (!t) return; rascunho.pendencias.push({ texto: t, feito: false, em: hoje() }); redesenhar(); dlg.querySelector("[data-fp-nova]").focus(); }
@@ -521,10 +581,14 @@ window.VHG_CRM = (function () {
       var dados = {}, campos = ["nome", "etapa", "telefone", "email", "origem", "user_id", "consultoria", "pagante", "contato", "rv", "mont", "seguro", "plan_tec", "carteira", "investors_trust", "consorcio", "risco_nota", "historia", "pendencias", "registro"];
       campos.forEach(function (k) { dados[k] = rascunho[k]; });
       ["telefone", "email", "origem", "risco_nota", "historia"].forEach(function (k) { dados[k] = (dados[k] || "").trim() || null; });
+      // só manda os passos se a coluna já existe (9-processo-comercial.sql rodado)
+      var comProcesso = fichaAtual ? temProcesso(fichaAtual) : pessoas.some(temProcesso);
+      if (comProcesso) dados.processo = rascunho.processo || {};
       if (fichaAtual && fichaAtual.etapa !== dados.etapa) {
         dados.ordem = Date.now(); dados.registro = dados.registro.concat([{ data: hoje(), texto: "Etapa: " + NOME_ETAPA[dados.etapa] }]);
         if (dados.etapa === "ativo") dados.pagante = true;
       }
+      if (!fichaAtual && comProcesso && !Object.keys(dados.processo).length) dados.processo = { 0: hoje() };
       if (!fichaAtual) { dados.ordem = Date.now(); dados.registro = dados.registro.concat([{ data: hoje(), texto: "Entrou no CRM em " + NOME_ETAPA[dados.etapa] }]); if (dados.etapa === "ativo") dados.pagante = true; }
       var r = fichaAtual ? await db.atualizar(fichaAtual.id, dados) : await db.criar(dados);
       bt.disabled = false;

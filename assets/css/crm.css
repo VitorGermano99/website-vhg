@@ -224,3 +224,29 @@
 .crm-px-gt:hover { color: var(--cobre); }
 .crm-px-vazio { color: var(--texto-4); font-size: 14px; margin: 18px 0; }
 @media (max-width: 860px) { .crm-px { grid-template-columns: 1fr; } .crm-px-pessoas { max-height: 230px; position: static; } .crm-px-painel { padding: 16px; } }
+
+/* Processo comercial na ficha (passos 0 a 7) */
+.crm-selo.passo { background: rgba(18,59,71,.07); color: var(--petroleo); }
+.crm-proc-t { display: flex; justify-content: space-between; align-items: baseline; }
+.crm-proc-t span { font-family: var(--sans); font-size: 12px; letter-spacing: .08em; color: var(--texto-4); }
+.crm-proc-barra { height: 6px; border-radius: 99px; background: var(--linha-fina); overflow: hidden; margin: 2px 0 10px; }
+.crm-proc-barra i { display: block; height: 100%; background: var(--cobre); border-radius: 99px; transition: width .3s; }
+.crm-proc { list-style: none; margin: 0; padding: 0; }
+.crm-proc li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 8px 10px; margin: 0 -10px; border-radius: 12px; }
+.crm-proc li + li { border-top: 1px solid var(--linha-fina); }
+.crm-proc li.agora { background: rgba(192,138,78,.09); border-top-color: transparent; }
+.crm-proc li.agora + li { border-top-color: transparent; }
+.crm-proc label { display: flex; gap: 10px; align-items: flex-start; flex: 1; min-width: 220px; cursor: pointer; }
+.crm-proc input[type="checkbox"] { accent-color: var(--petroleo); width: 17px; height: 17px; margin-top: 2px; flex: none; }
+.crm-proc-n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 400 13px var(--serif); background: rgba(192,138,78,.14); color: var(--cobre); }
+.crm-proc li.feito .crm-proc-n { background: var(--petroleo); color: var(--papel); }
+.crm-proc-tx b { display: block; font-size: 14px; font-weight: 600; color: var(--petroleo); }
+.crm-proc-tx small { display: block; font-size: 12px; line-height: 1.45; color: var(--texto-4); margin-top: 1px; }
+.crm-proc li.feito .crm-proc-tx small { display: none; }
+.crm-proc li.feito .crm-proc-tx b { color: var(--texto-3); }
+.crm-proc-data { border: 1px solid var(--linha); border-radius: 8px; background: #fff; font: 12.5px var(--sans); color: var(--texto-3); padding: 3px 6px; }
+.crm-proc-acoes { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-left: 59px; }
+.crm-proc-bt { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(18,59,71,.2); background: #fff; border-radius: 99px; padding: 6px 12px; font: 600 12px var(--sans); color: var(--petroleo); text-decoration: none; cursor: pointer; }
+.crm-proc-bt:hover { border-color: var(--cobre); color: var(--cobre); }
+.crm-proc-aviso { font-size: 13.5px; color: var(--texto-3); background: rgba(192,138,78,.09); border-radius: 12px; padding: 10px 12px; margin: 0; }
+@media (max-width: 560px) { .crm-proc-acoes { padding-left: 0; } }
