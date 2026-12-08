@@ -244,3 +244,10 @@ body > main.wrap { width: 100%; box-sizing: border-box; }
   .seg.largo { display: flex; flex-direction: column; align-items: stretch; max-width: 560px; }
   .seg.largo button { border-radius: 14px; text-align: left; }
 }
+
+/* Campo de data no iPhone: o Safari desenha o seletor nativo mais largo que o
+   quadro e com o texto centralizado. Aqui ele ocupa a largura certa e alinha à esquerda. */
+input[type="date"].input { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-align: left; line-height: 1.2; }
+input[type="date"].input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+input[type="date"].input::-webkit-datetime-edit { padding: 0; }
+label.campo, .campo { min-width: 0; }
