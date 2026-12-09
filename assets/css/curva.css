@@ -139,3 +139,8 @@
 @media (hover: none) { .cv-zoom-dica { display: none; } }
 .g-sel { fill: rgba(192,138,78,.16); stroke: var(--cobre); stroke-width: 1; }
 #cv-hover { cursor: crosshair; }
+
+/* Aviso quando a calculadora está em branco: centralizado no espaço do resultado */
+.cv-espera { padding: clamp(36px, 6vw, 64px) clamp(22px, 4vw, 48px); border-radius: var(--r-lg, 28px); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; }
+.cv-espera .eyebrow { justify-content: center; }
+.cv-espera .corpo { max-width: 440px; margin: 0 auto; }
