@@ -30,3 +30,13 @@
 .arq-msg { font-size: 13.5px; color: var(--petroleo); min-height: 0; }
 .arq-msg:empty { display: none; }
 .arq-dlg select.input { min-height: 44px; }
+
+/* "Meus dados" (área do cliente): trocar nome e senha */
+.md-dlg { width: min(480px, calc(100vw - 24px)); }
+.md-bloco { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid var(--linha-fina); }
+.md-bloco .eyebrow { margin: 0; }
+.md-msg { font-size: 13.5px; line-height: 1.6; }
+.md-msg:empty { display: none; }
+.md-msg.ok { color: var(--petroleo); }
+.md-rodape { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.md-rodape .btn, .md-bloco .arq-botoes .btn { min-height: 44px; padding: 0 20px; font-size: 11px; }

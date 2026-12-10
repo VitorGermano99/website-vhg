@@ -113,6 +113,10 @@
   if (veioDeLink) {
     document.getElementById("titulo-senha").textContent = ehConvite ? "Criar senha" : "Nova senha";
     modo("senha");
+  } else if (new URLSearchParams(location.search).has("esqueci")) {
+    // Veio de "Esqueci a senha atual" em Meus dados (área do cliente).
+    document.querySelector('#form-reset [name="email"]').value = new URLSearchParams(location.search).get("esqueci") || "";
+    modo("reset");
   } else if (c) {
     VHG.sessao().then(function (s) { if (s) seguir(s); });
   }
