@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/vhg.css?v=6">
 <link rel="stylesheet" href="assets/css/v2.css?v=4">
-<link rel="stylesheet" href="assets/css/arquivos.css?v=1">
+<link rel="stylesheet" href="assets/css/arquivos.css?v=2">
 </head>
 <body data-precisa-supabase>
 <div id="vhg-header"></div>
@@ -27,6 +27,7 @@
         <div class="email" id="email"></div>
       </div>
       <div class="botoes">
+        <button type="button" class="btn btn-linha" id="meus-dados">MEUS DADOS</button>
         <button type="button" class="btn btn-linha" id="sair">SAIR</button>
       </div>
     </div>
@@ -64,6 +65,7 @@
 <script src="assets/js/planos.js?v=2"></script>
 <script src="assets/js/contrato-modelo.js?v=3"></script>
 <script src="assets/js/arquivos.js?v=1"></script>
+<script src="assets/js/meus-dados.js?v=1"></script>
 <script>
 (async function () {
   var esc = VHG.esc;
@@ -163,6 +165,13 @@
       location.href = "ficha.html";
     });
   });
+
+  // Meus dados: trocar nome e senha
+  var meusDados = VHG_MEUS_DADOS.montar(c, s, p, function (nome) {
+    if (p) p.nome = nome;
+    document.getElementById("ola").textContent = "Olá, " + (VHG.primeiroNome(p, s.user) || "") + ".";
+  });
+  document.getElementById("meus-dados").addEventListener("click", meusDados.abrir);
 
   document.getElementById("sair").addEventListener("click", async function () {
     await c.auth.signOut();
