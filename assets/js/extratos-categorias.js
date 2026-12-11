@@ -22,7 +22,12 @@
     // não são gasto
     ["PAGAMENTO DE FATURA", "Pagamento de fatura"], ["PAG FATURA", "Pagamento de fatura"], ["PAGTO FATURA", "Pagamento de fatura"],
     ["PAGAMENTO EM", "Pagamento de fatura"], ["PAGAMENTO RECEBIDO", "Pagamento de fatura"], ["PAGAMENTO EFETUADO", "Pagamento de fatura"],
-    ["PAGTO CARTAO", "Pagamento de fatura"], ["PAG CARTAO", "Pagamento de fatura"], ["FATURA CARTAO", "Pagamento de fatura"], ["CARTAO DE CREDITO", "Pagamento de fatura"],
+    ["INCLUSAO DE PAGAMENTO", "Pagamento de fatura"], ["PAGTO CARTAO", "Pagamento de fatura"], ["PAG CARTAO", "Pagamento de fatura"], ["FATURA CARTAO", "Pagamento de fatura"], ["CARTAO DE CREDITO", "Pagamento de fatura"],
+    // comércios comuns que as regras gerais erravam
+    ["JAU SERVE", "Mercado"], ["CASA DE CARNES", "Mercado"], ["ACOUGUE", "Mercado"], ["HORTIFRUTI", "Mercado"], ["SACOLAO", "Mercado"],
+    ["DROGAL", "Saúde"], ["DROGA RAIA", "Saúde"], ["DROGASIL", "Saúde"], ["PAGUE MENOS", "Saúde"],
+    ["HOTEIS.COM", "Lazer e viagens"], ["HOTEL", "Lazer e viagens"], ["POUSADA", "Lazer e viagens"], ["VIAGENS", "Lazer e viagens"], ["BOOKING", "Lazer e viagens"], ["AIRBNB", "Lazer e viagens"],
+    ["CACAU SHOW", "Alimentação fora"], ["SALGADOS", "Alimentação fora"], ["ENJOEI", "Compras"],
     ["ESTORNO", "Estornos e créditos"], ["CASHBACK", "Estornos e créditos"], ["REEMBOLSO", "Estornos e créditos"], ["CREDITO DE", "Estornos e créditos"],
     ["SALARIO", "Receitas"], ["PROVENTO", "Receitas"], ["FOLHA DE PAGAMENTO", "Receitas"], ["PIX RECEBIDO", "Receitas"], ["TED RECEBIDA", "Receitas"],
     ["TRANSF RECEBIDA", "Receitas"], ["TRANSFERENCIA RECEBIDA", "Receitas"], ["DEPOSITO", "Receitas"], ["RENDIMENTO", "Receitas"], ["RESGATE", "Investimentos"],
