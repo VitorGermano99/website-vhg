@@ -204,10 +204,14 @@
     var tipo = opcoes.tipo || (/fatura/.test(inicio) || (/vencimento/.test(tn) && /limite (total|de credito|disponivel)/.test(tn)) ? "cartao" : "conta");
     if (algumCab && tipo === "cartao" && !/fatura/.test(inicio)) tipo = "conta";
     // "Extrato de conta corrente" no topo: é conta, mesmo citando "pagamento de fatura do cartão" nos lançamentos
+    // Extrato com "Saldo inicial", "Total de entradas/saídas" e "Saldo final do período" (Nubank conta) é conta,
+    // mesmo com "Pagamento de fatura" nos lançamentos
+    if (!opcoes.tipo && /saldo inicial/.test(inicio) && /saldo final do periodo|total de entradas/.test(inicio) && !/vencimento/.test(inicio)) tipo = "conta";
     if (!opcoes.tipo && /extrato (de |da )?(sua )?conta|conta corrente/.test(tn.slice(0, 400)) && !/fatura (do|de|da) (seu |sua )?cart/.test(tn.slice(0, 400))) tipo = "conta";
     var ref = dataReferencia(todoTexto);
     var trans = [], resumo = [];
     var ultimaData = null;
+    var grupo = 0; // extrato agrupado por dia ("Total de entradas" / "Total de saídas"): +1 ou -1 para os lançamentos que seguem
 
     paginas.forEach(function (pg, pi) {
       var cab = cabecalhoConta(pg.words, pg.tol) || (tipo === "conta" ? algumCab : null);
@@ -229,6 +233,11 @@
           if (R_FORA.test(t) && !/\d,\d{2}$/.test(t) && !(dataNoInicio(w) && valsLinha.length) && w[0].x0 < col[0] + (Math.min(col[1], pg.width) - col[0]) * 0.45) pular = true;
           if (R_DENTRO.test(t)) pular = false;
           if (pular) return;
+          if (tipo === "conta") {
+            var ig = dataNoInicio(w), restoG = ig ? w.slice(ig.i + ig.d.n) : w;
+            var mg = /^total de (entradas|saidas)\b/.exec(norm(restoG.map(function (x) { return x.text; }).join(" ")));
+            if (mg) { grupo = mg[1] === "entradas" ? 1 : -1; if (ig) ultimaData = ig.d; return; }
+          }
 
           var iv = -1;
           for (var k = 0; k < w.length; k++) if (ehValor(w[k].text)) { iv = k; break; }
@@ -243,7 +252,7 @@
           if (ini && ini.i + ini.d.n <= ivDesc) {
             data = ini.d; ultimaData = data;
             corpo = w.slice(ini.i + ini.d.n, ivDesc);
-          } else if (cab && ultimaData && w[0].x0 > (cab.credito < cab.debito ? 0 : 0) && !ini) {
+          } else if ((cab || grupo) && ultimaData && !ini) {
             data = ultimaData; // extratos que só escrevem a data no primeiro lançamento do dia
             corpo = w.slice(0, ivDesc);
           } else return;
@@ -295,6 +304,7 @@
             });
             if (valor === null && saldoApos === null) return;
           } else {
+            if (grupo) valor = grupo * Math.abs(valor); // o sinal vem do grupo; um "-" solto aqui é do texto ("... - •••.595.898-•• -")
             if (marca === "D") valor = -Math.abs(valor);
             if (marca === "C") valor = Math.abs(valor);
             var resto2 = w.slice(iv + 1).filter(function (x) { return ehValor(x.text); });
@@ -466,6 +476,12 @@
     var aviso = (info.parcial ? " " + info.parcial : "") + (inf ? " " + inf + (inf > 1 ? " valores ilegíveis foram calculados" : " valor ilegível foi calculado") + " pela diferença de saldo." : "") + (ileg ? " " + ileg + " valor(es) não puderam ser lidos." : "");
     if (pontos && bons === pontos) return { ok: !info.parcial, nivel: info.parcial ? "aviso" : "ok", msg: "Saldos conferidos em " + pontos + " de " + pontos + " pontos." + aviso };
     if (pontos) return { ok: false, nivel: "aviso", msg: "O saldo não bateu em " + (pontos - bons) + " de " + pontos + " pontos (primeiro em " + primeiraDif.data.split("-").reverse().join("/") + "). Pode faltar algum lançamento." + aviso };
+    var sf = resumo.filter(function (r) { return /saldo final/.test(r.t); })[0];
+    if (saldo !== null && sf) {
+      var soma = Math.round(tr.reduce(function (a, t) { return a + t.valor; }, 0) * 100) / 100, fim = sf.vals[sf.vals.length - 1];
+      if (quase(saldo + soma, fim)) return { ok: !info.parcial, nivel: info.parcial ? "aviso" : "ok", msg: "Saldo final conferido: " + brl(fim) + " (saldo inicial mais entradas e saídas)." + aviso };
+      return { ok: false, nivel: "aviso", msg: "Saldo inicial mais os lançamentos dá " + brl(saldo + soma) + ", mas o extrato diz " + brl(fim) + ". Pode faltar algum lançamento." + aviso };
+    }
     return { ok: false, nivel: "aviso", msg: "Este extrato não traz saldos para conferir. Confira o total com o banco." + aviso };
   }
   function brl(v) { return "R$ " + Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -553,7 +569,7 @@
   // Para ajustar o leitor a um banco novo sem ver dados do cliente: guarda só a posição
   // de cada texto e o formato dele. Palavras comuns de extrato, datas e meses ficam;
   // nomes, lojas e descrições viram "Xxxx"; todo número que não é data vira 9.
-  var PALAVRAS_LIVRES = ("total totais subtotal sub fatura faturas vencimento venc vcto saldo saldos anterior atual atuais pagamento pagamentos pgto pagto pag " +
+  var PALAVRAS_LIVRES = ("total totais subtotal inicial final entrada entradas saida saidas sub fatura faturas vencimento venc vcto saldo saldos anterior atual atuais pagamento pagamentos pgto pagto pag " +
     "parcela parcelas parcelado parcelada parceladas parcelados parcelamento credito creditos debito debitos data datas historico valor valores " +
     "lancamento lancamentos compra compras despesa despesas estorno estornos tarifa tarifas juros encargos iof anuidade limite limites minimo " +
     "disponivel proxima proximas proximo proximos futura futuras futuro futuros demais resumo periodo emissao fechamento transacao transacoes " +
