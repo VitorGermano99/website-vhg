@@ -173,3 +173,25 @@ button.ext-pill { cursor: pointer; } button.ext-pill:hover { border-color: var(-
 .ext-layout-caixa { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--texto-2); }
 .ext-layout-caixa .btn { padding: 9px 16px; font-size: 11px; min-height: 0; }
 .ext-layout-caixa span { flex: 1 1 220px; }
+
+/* Ajustes à mão: incluir, alterar e excluir lançamentos */
+.ext-incluir { margin: 0 0 12px; }
+.ext-incluir .btn { padding: 10px 18px; font-size: 11px; min-height: 0; }
+.ext-novo { padding: 20px 22px; margin-bottom: 14px; }
+.ext-novo .eyebrow { margin-bottom: 12px; }
+.ext-form-lanc { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.ext-form-lanc label { display: flex; flex-direction: column; gap: 6px; font-size: 10px; font-weight: 500; letter-spacing: .16em; color: var(--texto-4); flex: 1 1 140px; min-width: 0; }
+.ext-form-lanc label.largo { flex: 3 1 240px; }
+.ext-form-lanc label.curto { flex: 0 1 100px; }
+.ext-form-lanc input, .ext-form-lanc select { border: 1px solid var(--linha); border-radius: 999px; padding: 9px 14px; font-size: 13.5px; letter-spacing: 0; background: #fff; color: var(--petroleo-escuro); font-family: var(--sans); width: 100%; max-width: none; min-width: 0; }
+.ext-form-lanc input:focus, .ext-form-lanc select:focus { outline: none; border-color: var(--petroleo); }
+.ext-form-acoes { display: flex; gap: 8px; flex-wrap: wrap; flex-basis: 100%; }
+.ext-form-acoes .btn { padding: 10px 18px; font-size: 11px; min-height: 0; }
+.ext-form-acoes .ext-excluir { color: #9B3B2E; border-color: rgba(155,59,46,.4); }
+.ext-form-erro { flex-basis: 100%; font-size: 13px; color: #9B3B2E; }
+.ext-tab tr.ext-edit td { background: rgba(18,59,71,.04); padding: 14px 12px; }
+.ext-tab .ac { width: 34px; padding-right: 0; text-align: right; }
+.ext-lapis { border: none; background: none; color: var(--texto-4); cursor: pointer; padding: 6px; border-radius: 999px; display: inline-flex; }
+.ext-lapis:hover, .ext-lapis:focus-visible { color: var(--petroleo); background: rgba(18,59,71,.07); }
+.ext-tag.mao { color: var(--cobre, #b7834c); border-color: rgba(192,138,78,.5); }
+.ext-mao-nota { font-size: 12px; color: var(--texto-3); margin-top: 4px; }

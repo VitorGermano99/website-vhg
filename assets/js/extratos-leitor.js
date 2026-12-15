@@ -414,7 +414,18 @@
     };
     info.conferencia = conferir(info, resumo);
     if (tipo === "conta") info.saldos = saldosDaConta(trans, resumo, info.conferencia);
+    Object.defineProperty(info, "_resumo", { value: resumo, enumerable: false }); // fica só na memória da aba, para conferir de novo após ajustes à mão
     return info;
+  }
+
+  // Depois de incluir, alterar ou excluir lançamentos à mão, confere o arquivo de novo
+  // com os totais e saldos impressos nele (só PDF; planilha e OFX não trazem resumo).
+  function reconferir(info) {
+    if (!info._resumo) return false;
+    info.transacoes.forEach(function (t) { delete t.pagamento; });
+    info.conferencia = conferir(info, info._resumo);
+    if (info.tipo === "conta") info.saldos = saldosDaConta(info.transacoes, info._resumo, info.conferencia);
+    return true;
   }
 
   // Saldo no começo e no fim do período do extrato de conta.
@@ -622,7 +633,7 @@
     };
   }
 
-  var api = { ler: ler, disfarcar: disfarcar, disfarcarTexto: disfarcarTexto, endireitar: endireitar, lerOFX: lerOFX, lerCSV: lerCSV, linhas: linhas, norm: norm, ehValor: ehValor, valorDe: valorDe, detectarBanco: detectarBanco, R_PAGAMENTO: R_PAGAMENTO };
+  var api = { ler: ler, reconferir: reconferir, disfarcar: disfarcar, disfarcarTexto: disfarcarTexto, endireitar: endireitar, lerOFX: lerOFX, lerCSV: lerCSV, linhas: linhas, norm: norm, ehValor: ehValor, valorDe: valorDe, detectarBanco: detectarBanco, R_PAGAMENTO: R_PAGAMENTO };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.VHG_EXTRATOS_LEITOR = api;
 })(this);

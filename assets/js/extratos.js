@@ -26,7 +26,7 @@ window.VHG_EXTRATOS = (function () {
   };
 
   var el, estado = novoEstado();
-  function novoEstado() { return { arquivos: [], trans: [], cliente: "", aba: "analise", filtro: "", busca: "", processando: null, pendenteSenha: null, regraSugerida: null, buscaRegra: "" }; }
+  function novoEstado() { return { arquivos: [], trans: [], cliente: "", aba: "analise", filtro: "", busca: "", processando: null, pendenteSenha: null, regraSugerida: null, buscaRegra: "", editando: null, novo: false }; }
 
   function esc(s) { return String(s === undefined || s === null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   var brl = C.brl, n1 = C.n1;
@@ -51,7 +51,8 @@ window.VHG_EXTRATOS = (function () {
     down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M5 20h14"/></svg>',
     ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     alerta: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>',
-    x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+    x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    lapis: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>'
   };
 
   // ── Leitura dos arquivos ─────────────────────────────────────
@@ -233,6 +234,7 @@ window.VHG_EXTRATOS = (function () {
       return '<div class="ext-arq">' + I.file +
         '<div class="ext-arq-tx"><div class="nome">' + esc(f.nome) + '</div><div class="meta">' + esc(desc) + '</div>' +
         '<div class="ext-conf ' + (c.nivel || "") + '">' + ic + '<span>' + esc(c.msg || "") + '</span></div>' +
+        (notaMao(f) ? '<div class="ext-mao-nota">' + esc(notaMao(f)) + '</div>' : "") +
         (f.info._paginas ? (c.nivel === "ok"
           ? '<button type="button" class="ext-layout discreto" data-layout="' + i + '">Baixar layout para ajuste</button>'
           : '<div class="ext-layout-caixa"><button type="button" class="btn btn-linha" data-layout="' + i + '">BAIXAR LAYOUT PARA AJUSTE</button><span>A leitura não fechou. Este arquivo mostra o formato do PDF e os valores, sem nomes, CPF ou número de conta, e serve para ajustarmos a leitura deste banco.</span></div>') : "") +
@@ -343,25 +345,158 @@ window.VHG_EXTRATOS = (function () {
     var filtros = '<button type="button" class="ext-pill' + (!estado.filtro ? " on" : "") + '" data-filtro="">TODAS · ' + estado.trans.length + '</button>' +
       cats.map(function (c) { return '<button type="button" class="ext-pill' + (estado.filtro === c ? " on" : "") + (c === "A revisar" ? " rev" : "") + '" data-filtro="' + esc(c) + '">' + esc(c.toUpperCase()) + ' · ' + cont[c] + '</button>'; }).join("");
     var q = C.chaveComercio ? estado.busca.toUpperCase() : "";
-    var lista = estado.trans.filter(function (t) {
-      return (!estado.filtro || t.categoria === estado.filtro) && (!q || (t.original + " " + t.descricao).toUpperCase().indexOf(q) >= 0);
-    });
+    var nMao = estado.trans.filter(function (t) { return t.origem; }).length;
+    if (nMao) filtros += '<button type="button" class="ext-pill' + (estado.filtro === MAO ? " on" : "") + '" data-filtro="' + MAO + '">AJUSTADOS À MÃO · ' + nMao + '</button>';
+    var lista = estado.trans.filter(passaFiltro);
     var multi = estado.arquivos.length > 1;
     var linhas = lista.map(function (t) {
       var arq = estado.arquivos[t.arquivo];
+      if (estado.editando === t.id) return '<tr class="ext-edit"><td colspan="5">' + formLanc(t) + '</td></tr>';
       var sug = estado.regraSugerida && estado.regraSugerida.id === t.id ? linhaRegra(t) : "";
       return '<tr class="' + (t.categoria === "A revisar" ? "rev" : "") + '"><td class="d">' + dm(t.data) + '</td>' +
         '<td><b>' + esc(t.descricao) + '</b>' + (t.parcela ? '<span class="ext-tag">' + t.parcela.atual + '/' + t.parcela.total + '</span>' : "") +
+        (t.origem ? '<span class="ext-tag mao">' + (t.origem === "incluido" ? "INCLUÍDO" : "ALTERADO") + '</span>' : "") +
         (multi && arq ? '<span class="ext-orig">' + esc(arq.info.banco || arq.nome) + (arq.info.tipo === "cartao" ? " · cartão" : " · conta") + '</span>' : "") + '</td>' +
         '<td><select data-cat="' + t.id + '" aria-label="Categoria">' + opcoesCategoria(t.categoria) + '</select></td>' +
-        '<td class="v' + (t.valor > 0 ? " pos" : "") + '">' + brl(t.valor).replace("R$", t.valor > 0 ? "+R$" : "R$") + '</td></tr>' + sug;
+        '<td class="v' + (t.valor > 0 ? " pos" : "") + '">' + brl(t.valor).replace("R$", t.valor > 0 ? "+R$" : "R$") + '</td>' +
+        '<td class="ac"><button type="button" class="ext-lapis" data-editar="' + t.id + '" aria-label="Alterar ou excluir este lançamento" title="Alterar ou excluir">' + I.lapis + '</button></td></tr>' + sug;
     }).join("");
-    var mover = (estado.filtro || q) && lista.length ? '<form class="ext-mover" data-mover>Mover ' + (lista.length > 1 ? 'os <b>' + lista.length + ' lançamentos</b> desta lista' : 'este lançamento') + ' para <select id="ext-mover-cat" aria-label="Nova categoria">' + opcoesCategoria(estado.filtro === "A revisar" || !estado.filtro ? "Outros" : estado.filtro) + '</select><button type="submit" class="btn btn-petroleo">MOVER</button></form>' : "";
+    var mover = (estado.filtro || q) && lista.length ? '<form class="ext-mover" data-mover>Mover ' + (lista.length > 1 ? 'os <b>' + lista.length + ' lançamentos</b> desta lista' : 'este lançamento') + ' para <select id="ext-mover-cat" aria-label="Nova categoria">' + opcoesCategoria(estado.filtro === "A revisar" || estado.filtro === MAO || !estado.filtro ? "Outros" : estado.filtro) + '</select><button type="submit" class="btn btn-petroleo">MOVER</button></form>' : "";
     return '<div class="ext-filtros">' + filtros + '</div>' +
-      '<div class="pequeno ext-dica">Todas as categorias podem ser trocadas, inclusive as que a ferramenta já definiu: escolha outra na coluna CATEGORIA. Para trocar várias de uma vez, filtre ou busque e use <b>Mover</b>.</div>' +
+      '<div class="pequeno ext-dica">Todas as categorias podem ser trocadas, inclusive as que a ferramenta já definiu: escolha outra na coluna CATEGORIA. Para trocar várias de uma vez, filtre ou busque e use <b>Mover</b>. Se faltou algum lançamento ou algum veio errado, use <b>Incluir lançamento</b> ou o lápis da linha.</div>' +
+      (estado.novo ? '<div class="bloco ext-bloco ext-novo"><div class="eyebrow" style="letter-spacing:.22em">INCLUIR À MÃO</div>' + formLanc(null) + '</div>'
+        : '<div class="ext-incluir"><button type="button" class="btn btn-linha" data-novo>+ INCLUIR LANÇAMENTO</button></div>') +
       '<input type="search" class="ext-busca" data-busca placeholder="Buscar descrição" value="' + esc(estado.busca) + '">' + mover +
-      '<div class="bloco ext-bloco ext-tabela-wrap"><table class="ext-tab"><thead><tr><th>DATA</th><th>DESCRIÇÃO</th><th>CATEGORIA</th><th class="v">VALOR</th></tr></thead><tbody>' +
-      (linhas || '<tr><td colspan="4" class="c">Nenhum lançamento neste filtro.</td></tr>') + '</tbody></table></div>';
+      '<div class="bloco ext-bloco ext-tabela-wrap"><table class="ext-tab"><thead><tr><th>DATA</th><th>DESCRIÇÃO</th><th>CATEGORIA</th><th class="v">VALOR</th><th class="ac"></th></tr></thead><tbody>' +
+      (linhas || '<tr><td colspan="5" class="c">Nenhum lançamento neste filtro.</td></tr>') + '</tbody></table></div>';
+  }
+
+  // ── Ajustes à mão ─────────────────────────────────────────────
+  var MAO = "__mao";
+  function passaFiltro(t) {
+    var q = estado.busca.toUpperCase();
+    var f = !estado.filtro || (estado.filtro === MAO ? !!t.origem : t.categoria === estado.filtro);
+    return f && (!q || (t.original + " " + t.descricao).toUpperCase().indexOf(q) >= 0);
+  }
+
+  function notaMao(f) {
+    var m = f.info._mao;
+    if (!m || !(m.incluido + m.alterado + m.excluido)) return "";
+    var p = [];
+    if (m.incluido) p.push(m.incluido + (m.incluido > 1 ? " incluídos" : " incluído"));
+    if (m.alterado) p.push(m.alterado + (m.alterado > 1 ? " alterados" : " alterado"));
+    if (m.excluido) p.push(m.excluido + (m.excluido > 1 ? " excluídos" : " excluído"));
+    return "Ajustes à mão: " + p.join(", ").replace(/, ([^,]*)$/, " e $1") + "." + (f.info._resumo ? " A conferência acima já considera esses ajustes." : "");
+  }
+
+  function lerValor(s) {
+    s = String(s || "").replace(/[R$\s+−-]/g, "");
+    if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    else s = s.replace(/,/g, "");
+    var v = parseFloat(s);
+    return isNaN(v) || v <= 0 ? null : Math.round(v * 100) / 100;
+  }
+
+  function formLanc(t) {
+    var novo = !t, ultimo = estado.trans[estado.trans.length - 1];
+    var arq = t ? estado.arquivos[t.arquivo] : null;
+    var data = t ? t.data : (ultimo ? ultimo.data : new Date().toISOString().slice(0, 10));
+    var saida = t ? t.valor <= 0 : true;
+    var valor = t ? Math.abs(t.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+    var arqs = estado.arquivos.map(function (f, i) { return { f: f, i: i }; });
+    var selArq = novo && arqs.length > 1 ? '<label class="largo">ARQUIVO<select name="arquivo">' + arqs.map(function (x) {
+      return '<option value="' + x.i + '"' + (x.i === arqs.length - 1 ? " selected" : "") + '>' + esc((x.f.info.banco || x.f.nome) + (x.f.info.tipo === "cartao" ? " · fatura" : x.f.info.tipo === "conta" ? " · conta" : "")) + '</option>';
+    }).join("") + '</select></label>' : "";
+    var cartao = arq ? arq.info.tipo === "cartao" : arqs.some(function (x) { return x.f.info.tipo === "cartao"; });
+    var cat = t && t.manual ? t.categoria : "";
+    return '<form class="ext-form-lanc" data-form-lanc="' + (t ? t.id : "") + '">' +
+      '<label>DATA<input type="date" name="data" value="' + esc(data) + '" required></label>' +
+      '<label class="largo">DESCRIÇÃO<input type="text" name="descricao" value="' + esc(t ? t.descricao : "") + '" maxlength="120" required></label>' +
+      '<label>TIPO<select name="sinal"><option value="-"' + (saida ? " selected" : "") + '>Saída (gasto)</option><option value="+"' + (saida ? "" : " selected") + '>Entrada (crédito)</option></select></label>' +
+      '<label>VALOR (R$)<input type="text" name="valor" inputmode="decimal" placeholder="0,00" value="' + esc(valor) + '" required></label>' +
+      (cartao ? '<label class="curto">PARCELA<input type="text" name="parcela" placeholder="ex.: 3/10" value="' + esc(t && t.parcela ? t.parcela.atual + "/" + t.parcela.total : "") + '"></label>' : "") +
+      '<label>CATEGORIA<select name="categoria"><option value="">Automática (pelas regras)</option>' + C.CATEGORIAS.map(function (c) { return '<option' + (c === cat ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") + '</select></label>' +
+      selArq +
+      '<div class="ext-form-acoes"><button type="submit" class="btn btn-petroleo">' + (novo ? "INCLUIR" : "SALVAR") + '</button>' +
+      (novo ? "" : '<button type="button" class="btn btn-linha ext-excluir" data-excluir="' + t.id + '">EXCLUIR LANÇAMENTO</button>') +
+      '<button type="button" class="btn btn-linha" data-cancelar-lanc>CANCELAR</button></div>' +
+      '</form>';
+  }
+
+  // Coloca o lançamento na posição da data dentro do arquivo (a conferência de saldos segue essa ordem)
+  function inserirEmOrdem(lista, t) {
+    var cres = lista.length < 2 || lista[0].data <= lista[lista.length - 1].data, i;
+    if (cres) { i = lista.length; while (i > 0 && lista[i - 1].data > t.data) i--; }
+    else { i = 0; while (i < lista.length && lista[i].data >= t.data) i++; }
+    lista.splice(i, 0, t);
+  }
+
+  function contarMao(info, tipo) {
+    info._mao = info._mao || { incluido: 0, alterado: 0, excluido: 0 };
+    info._mao[tipo]++;
+  }
+
+  function depoisDoAjuste(i) {
+    var f = estado.arquivos[i];
+    if (f) L.reconferir(f.info);
+    estado.editando = null; estado.novo = false;
+    categorizarTudo(); render();
+  }
+
+  function salvarLanc(form) {
+    var id = form.getAttribute("data-form-lanc"), v = function (n) { var c = form.elements[n]; return c ? c.value.trim() : ""; };
+    var data = v("data"), desc = v("descricao").replace(/\s+/g, " "), valor = lerValor(v("valor")), pc = v("parcela"), cat = v("categoria");
+    var parc = null, erro = "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) erro = "Informe a data.";
+    else if (!desc) erro = "Informe a descrição.";
+    else if (valor === null) erro = "Informe o valor, por exemplo 123,45.";
+    else if (pc && !(parc = /^(\d{1,2})\s*\/\s*(\d{1,2})$/.exec(pc))) erro = "Parcela no formato 3/10, ou deixe em branco.";
+    if (erro) {
+      var d = form.querySelector(".ext-form-erro");
+      if (!d) { d = document.createElement("div"); d.className = "ext-form-erro"; d.setAttribute("role", "alert"); form.insertBefore(d, form.querySelector(".ext-form-acoes")); }
+      d.textContent = erro; return;
+    }
+    valor = v("sinal") === "+" ? valor : -valor;
+    parc = parc ? { atual: +parc[1], total: +parc[2] } : null;
+    var t, i;
+    if (id) {
+      t = estado.trans.filter(function (x) { return x.id === id; })[0];
+      if (!t) return;
+      i = t.arquivo;
+      var info = estado.arquivos[i].info;
+      if (desc !== t.descricao) t.original = desc;
+      var mudouData = data !== t.data;
+      t.data = data; t.descricao = desc; t.valor = valor; t.parcela = parc;
+      if (info.tipo !== "cartao") t.competencia = data.slice(0, 7);
+      if (mudouData) { info.transacoes.splice(info.transacoes.indexOf(t), 1); inserirEmOrdem(info.transacoes, t); }
+      if (!t.origem) { t.origem = "alterado"; contarMao(info, "alterado"); }
+    } else {
+      i = form.elements.arquivo ? +form.elements.arquivo.value : estado.arquivos.length - 1;
+      var f = estado.arquivos[i];
+      if (!f) return;
+      var tipo = f.info.tipo || "conta";
+      t = { data: data, original: desc, descricao: desc, valor: valor, parcela: tipo === "cartao" ? parc : null, saldoApos: null, pagina: null, dica: null,
+        tipoDoc: tipo, competencia: tipo === "cartao" && f.info.vencimento ? f.info.vencimento : data.slice(0, 7),
+        arquivo: i, id: "m-" + Math.random().toString(36).slice(2, 8), origem: "incluido" };
+      inserirEmOrdem(f.info.transacoes, t);
+      estado.trans.push(t);
+      contarMao(f.info, "incluido");
+    }
+    t.manual = !!cat;
+    if (cat) { t.categoria = cat; t.regra = null; }
+    depoisDoAjuste(i);
+  }
+
+  function excluirLanc(id) {
+    var t = estado.trans.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    var info = estado.arquivos[t.arquivo].info;
+    estado.trans.splice(estado.trans.indexOf(t), 1);
+    var k = info.transacoes.indexOf(t); if (k >= 0) info.transacoes.splice(k, 1);
+    if (t.origem === "incluido") info._mao.incluido--;
+    else { if (t.origem === "alterado") info._mao.alterado--; contarMao(info, "excluido"); }
+    depoisDoAjuste(t.arquivo);
   }
 
   function linhaRegra(t) {
@@ -451,6 +586,7 @@ window.VHG_EXTRATOS = (function () {
     on("[data-remover]", "click", function (e, b) {
       var i = +b.dataset.remover;
       estado.arquivos.splice(i, 1);
+      estado.editando = null; estado.novo = false;
       estado.trans = estado.trans.filter(function (t) { return t.arquivo !== i; }).map(function (t) { if (t.arquivo > i) t.arquivo--; return t; });
       if (!estado.arquivos.length) return limpar();
       render();
@@ -458,6 +594,11 @@ window.VHG_EXTRATOS = (function () {
     on("[data-ext-aba]", "click", function (e, b) { estado.aba = b.dataset.extAba; estado.regraSugerida = null; render(); });
     on("[data-ver-cat]", "click", function (e, b) { estado.aba = "lancamentos"; estado.filtro = b.dataset.verCat; render(); el.scrollIntoView({ behavior: "smooth", block: "start" }); });
     on("[data-filtro]", "click", function (e, b) { estado.filtro = b.dataset.filtro; estado.regraSugerida = null; render(); });
+    on("[data-novo]", "click", function () { estado.novo = true; estado.editando = null; estado.regraSugerida = null; render(); var c = el.querySelector(".ext-novo [name=descricao]"); if (c) c.focus(); });
+    on("[data-editar]", "click", function (e, b) { estado.editando = b.dataset.editar; estado.novo = false; estado.regraSugerida = null; render(); var c = el.querySelector(".ext-edit [name=descricao]"); if (c) c.focus(); });
+    on("[data-cancelar-lanc]", "click", function () { estado.editando = null; estado.novo = false; render(); });
+    on("[data-form-lanc]", "submit", function (e, f) { e.preventDefault(); salvarLanc(f); });
+    on("[data-excluir]", "click", function (e, b) { excluirLanc(b.dataset.excluir); });
     var busca = el.querySelector("[data-busca]");
     if (busca) busca.addEventListener("input", function () {
       estado.busca = busca.value; var pos = busca.selectionStart; render();
@@ -486,10 +627,8 @@ window.VHG_EXTRATOS = (function () {
     });
     on("[data-mover]", "submit", function (e) {
       e.preventDefault();
-      var c = el.querySelector("#ext-mover-cat").value, q = estado.busca.toUpperCase();
-      estado.trans.forEach(function (t) {
-        if ((!estado.filtro || t.categoria === estado.filtro) && (!q || (t.original + " " + t.descricao).toUpperCase().indexOf(q) >= 0)) { t.categoria = c; t.manual = true; }
-      });
+      var c = el.querySelector("#ext-mover-cat").value;
+      estado.trans.filter(passaFiltro).forEach(function (t) { t.categoria = c; t.manual = true; });
       estado.filtro = c; estado.regraSugerida = null; render();
     });
     on("[data-trocar-pronta]", "change", function (e, s) {
@@ -566,7 +705,10 @@ window.VHG_EXTRATOS = (function () {
     var a = C.analisar(estado.trans);
     return {
       cliente: estado.cliente.trim(), analise: a, periodo: periodo(a), trans: estado.trans,
-      arquivos: estado.arquivos.map(function (f) { return { nome: f.nome, banco: f.info.banco, tipo: f.info.tipo, n: f.info.transacoes.length, conferencia: f.info.conferencia, saldos: f.info.saldos || null }; }),
+      arquivos: estado.arquivos.map(function (f) {
+        var c = f.info.conferencia, nota = notaMao(f);
+        return { nome: f.nome, banco: f.info.banco, tipo: f.info.tipo, n: f.info.transacoes.length, conferencia: c && nota ? { ok: c.ok, nivel: c.nivel, msg: c.msg + " " + nota } : c, saldos: f.info.saldos || null };
+      }),
       regras: C.regrasDoUsuario(), geradoEm: new Date()
     };
   }
