@@ -230,13 +230,19 @@
           var iv = -1;
           for (var k = 0; k < w.length; k++) if (ehValor(w[k].text)) { iv = k; break; }
           if (iv < 0) return;
+          // compra internacional ("USD 19,70 | Cotação USD: R$5,32  104,74"): o valor em reais é o último da linha
+          var ivDesc = iv;
+          if (w.some(function (x) { return /^cota[cç][aã]o/i.test(x.text); })) {
+            for (var k2 = w.length - 1; k2 > iv; k2--) if (ehValor(w[k2].text)) { iv = k2; break; }
+            while (ivDesc > 0 && /^(usd|us\$|eur|€|u\$s|x{3})$/i.test(w[ivDesc - 1].text)) ivDesc--;
+          }
           var ini = dataNoInicio(w), data, corpo;
-          if (ini && ini.i + ini.d.n <= iv) {
+          if (ini && ini.i + ini.d.n <= ivDesc) {
             data = ini.d; ultimaData = data;
-            corpo = w.slice(ini.i + ini.d.n, iv);
+            corpo = w.slice(ini.i + ini.d.n, ivDesc);
           } else if (cab && ultimaData && w[0].x0 > (cab.credito < cab.debito ? 0 : 0) && !ini) {
             data = ultimaData; // extratos que só escrevem a data no primeiro lançamento do dia
-            corpo = w.slice(0, iv);
+            corpo = w.slice(0, ivDesc);
           } else return;
 
           // hora logo depois da data ("10h44", "10:44")
@@ -272,6 +278,8 @@
 
           if (tipo === "cartao") {
             valor = -valor; // compra impressa positiva = saída; pagamento/estorno negativo = entrada
+            // pagamento da fatura impresso sem sinal ("Inclusão de Pagamento 6.652,23") é crédito, não compra
+            if (valor < 0 && /(^|\s)de pagamento$|^pagamento( recebido| efetuado| de fatura| da fatura)?$|^pagto recebido/.test(norm(desc))) valor = -valor;
           } else if (cab) {
             // cada número vai para a coluna mais próxima: crédito, débito ou saldo
             valor = null;
@@ -495,6 +503,14 @@
   // ── CSV / planilha exportada: acha as colunas pelo conteúdo ───
   function lerCSV(texto) {
     var sep = (texto.split("\n")[0].match(/;/g) || []).length >= (texto.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+    // planilha salva de novo pelo Excel às vezes põe a linha inteira entre aspas: "2026-10-29,Loja,""180,35"""
+    texto = texto.replace(/^\uFEFF/, "").split(/\r?\n/).map(function (l) {
+      var t = l.trim();
+      return /^".*"$/.test(t) && t.indexOf('""') > 0 ? t.slice(1, -1).replace(/""/g, '"') : l;
+    }).join("\n");
+    // fatura do Nubank em CSV (date,title,amount): valor positivo é compra
+    var cab0 = norm(texto.split("\n")[0]).replace(/["\s]/g, "");
+    var nubankCartao = cab0 === "date,title,amount";
     var rows = texto.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) {
       var out = [], cur = "", q = false;
       for (var i = 0; i < l.length; i++) { var ch = l[i]; if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur); cur = ""; } else cur += ch; }
@@ -519,8 +535,14 @@
       var data = /^\d{4}/.test(ds) ? ds.slice(0, 10) : ((dm[3] ? (dm[3].length === 2 ? "20" + dm[3] : dm[3]) : new Date().getFullYear()) + "-" + dm[2].padStart(2, "0") + "-" + dm[1].padStart(2, "0"));
       var v = /,\d{2}$/.test(vs) ? valorDe(vs) : parseFloat(vs.replace(/[^\d.-]/g, ""));
       if (isNaN(v)) return;
-      trans.push({ data: data, original: r[ct] || "", descricao: r[ct] || "", valor: v, parcela: null, saldoApos: null, pagina: 1, dica: null, tipoDoc: "conta", competencia: data.slice(0, 7) });
+      var desc = r[ct] || "", parcela = null, mp = /\s*-?\s*parcela\s+(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i.exec(desc);
+      if (mp && +mp[1] >= 1 && +mp[1] <= +mp[2]) { parcela = { atual: +mp[1], total: +mp[2] }; desc = desc.slice(0, mp.index).trim(); }
+      trans.push({ data: data, original: desc, descricao: desc, valor: nubankCartao ? -v : v, parcela: parcela, saldoApos: null, pagina: 1, dica: null, tipoDoc: nubankCartao ? "cartao" : "conta", competencia: data.slice(0, 7) });
     });
+    if (nubankCartao) {
+      var compras = Math.round(-trans.filter(function (t) { return t.valor < 0; }).reduce(function (a, t) { return a + t.valor; }, 0) * 100) / 100;
+      return { tipo: "cartao", banco: "Nubank", transacoes: trans, conferencia: { ok: false, nivel: "aviso", msg: "Fatura do Nubank em planilha: " + trans.length + " lançamentos, " + brl(compras) + " em compras. A planilha não traz o total da fatura: confira com o app." }, parcial: "" };
+    }
     return { tipo: "conta", banco: detectarBanco(texto), transacoes: trans, conferencia: { ok: false, nivel: "aviso", msg: "Planilha lida pelas colunas de data, descrição e valor. Confira o total." }, parcial: "" };
   }
 
