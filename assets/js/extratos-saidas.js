@@ -105,20 +105,20 @@ window.VHG_EXTRATOS_SAIDAS = (function () {
     // Lançamentos
     wsT.getCell("A1").value = "Lançamentos · " + d.periodo; wsT.getCell("A1").font = fT;
     wsT.getCell("A2").value = (d.cliente ? d.cliente + " · " : "") + d.arquivos.map(function (f) { return f.banco || f.nome; }).join(", "); wsT.getCell("A2").font = fS;
-    cab(wsT, 4, ["Data", "Descrição", "Categoria", "Documento", "Banco", "Mês", "Parcela", "Valor", "Estorno abate em"]);
+    cab(wsT, 4, ["Data", "Descrição", "Categoria", "Documento", "Banco", "Mês", "Parcela", "Valor", "Estorno abate em", "Ajuste à mão"]);
     var r0 = 5;
     d.trans.forEach(function (t, i) {
       var f = d.arquivos[t.arquivo] || {}, p = t.data.split("-");
       var row = wsT.getRow(r0 + i);
-      row.values = [new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])), t.descricao, t.categoria, tipoDoc(f.tipo), f.banco || "", t.competencia, t.parcela ? t.parcela.atual + "/" + t.parcela.total : "", t.valor, t.abateu ? t.abateu.categoria : ""];
+      row.values = [new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])), t.descricao, t.categoria, tipoDoc(f.tipo), f.banco || "", t.competencia, t.parcela ? t.parcela.atual + "/" + t.parcela.total : "", t.valor, t.abateu ? t.abateu.categoria : "", t.origem === "incluido" ? "Incluído" : t.origem === "alterado" ? "Alterado" : ""];
       row.eachCell({ includeEmpty: true }, function (c) { c.font = fB; c.border = borda; });
       row.getCell(1).numFmt = "dd/mm/yyyy"; row.getCell(8).numFmt = MOEDA;
       if (t.categoria === "A revisar") row.eachCell({ includeEmpty: true }, function (c) { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF4D6" } }; });
     });
     var rN = r0 + Math.max(0, d.trans.length - 1);
-    [12, 42, 22, 18, 14, 10, 9, 15, 20].forEach(function (w, i) { wsT.getColumn(i + 1).width = w; });
+    [12, 42, 22, 18, 14, 10, 9, 15, 20, 14].forEach(function (w, i) { wsT.getColumn(i + 1).width = w; });
     wsT.views = [{ state: "frozen", ySplit: 4 }];
-    wsT.autoFilter = { from: "A4", to: "I" + rN };
+    wsT.autoFilter = { from: "A4", to: "J" + rN };
     var CAT = "'Lançamentos'!$C$" + r0 + ":$C$" + rN, VAL = "'Lançamentos'!$H$" + r0 + ":$H$" + rN, ABATE = "'Lançamentos'!$I$" + r0 + ":$I$" + rN;
 
     // Por categoria
