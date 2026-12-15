@@ -80,7 +80,10 @@
         var d = dataEm(ws, i);
         if (!d) continue;
         var prox = ws[i + d.n] ? ws[i + d.n].text : "";
-        if (!ehValor(prox) && !R_DATA.test(prox) && /[A-Za-zÀ-ú]/.test(prox)) xs.push(Math.round(ws[i].x0));
+        // só conta data que abre um bloco (início da linha ou depois de um espaço grande);
+        // data no meio do texto ("Pagamento em 15 NOV  −R$ 7,86") não é começo de coluna
+        var abre = i === 0 || ehValor(ws[i - 1].text) || ws[i].x0 - ws[i - 1].x1 > 25;
+        if (abre && !ehValor(prox) && !R_DATA.test(prox) && !/^[-−–]?R\$/.test(prox) && /[A-Za-zÀ-ú]/.test(prox)) xs.push(Math.round(ws[i].x0));
       }
     });
     xs.sort(function (a, b) { return a - b; });
@@ -455,7 +458,7 @@
       var ant = resumo.filter(function (r) { return /fatura anterior|saldo anterior/.test(r.t); })[0];
       if (ant) {
         var tot = Math.abs(ant.vals[ant.vals.length - 1]) + liquido - pagos;
-        if (cand.some(function (c) { return quase(c.v, tot); })) return { ok: true, nivel: "ok", msg: "Total a pagar conferido com a fatura: " + brl(tot) + (pagos ? " (compras de " + brl(liquido) + " menos pagamentos já feitos de " + brl(pagos) + (Math.abs(ant.vals[ant.vals.length - 1]) ? ", mais a fatura anterior" : "") + ")" : "") + ".", total: liquido };
+        if (cand.some(function (c) { return quase(c.v, Math.abs(tot)); })) return { ok: true, nivel: "ok", msg: (tot < 0 ? "Saldo a favor conferido com a fatura: " : "Total a pagar conferido com a fatura: ") + brl(tot) + (pagos ? " (compras de " + brl(liquido) + " menos pagamentos já feitos de " + brl(pagos) + (Math.abs(ant.vals[ant.vals.length - 1]) ? ", mais a fatura anterior" : "") + ")" : "") + ".", total: liquido };
       }
       return { ok: false, nivel: "aviso", msg: "Não consegui achar o total da fatura para conferir. Some lida: " + brl(liquido) + ". Confira com o total impresso.", total: liquido };
     }
