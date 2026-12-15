@@ -19,5 +19,7 @@ window.VHG_CONFIG = {
   WHATSAPP_EXIBICAO: "+55 14 99643-3289",
   WHATSAPP_MENSAGEM: "Olá, Vitor! Vim pelo site e gostaria de conversar sobre planejamento financeiro.",
   INSTAGRAM: "vitorhgermano",
-  YOUTUBE: "vhg_planejamento_financeiro"
+  YOUTUBE: "vhg_planejamento_financeiro",
+  // Endereço completo do perfil no LinkedIn (vazio = o botão não aparece na página /links)
+  LINKEDIN: ""
 };
