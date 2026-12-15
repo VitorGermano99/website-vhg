@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="assets/css/curva.css?v=10">
 <link rel="stylesheet" href="assets/css/crm.css?v=6">
 <link rel="stylesheet" href="assets/css/arquivos.css?v=1">
+<link rel="stylesheet" href="assets/css/link-bio.css?v=1">
 <style>
   /* Ferramentas do admin: dois grupos de botões com ícone, largura toda */
   .abas { display: grid; grid-template-columns: 4fr 3fr; gap: 14px; margin-bottom: 30px; }
@@ -92,6 +93,7 @@
       <button type="button" class="aba" data-aba="curva" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M4 17c4-1 6-4 8-8s4-5 8-6"/></svg><span class="aba-tx"><b>Curva</b><small>Liberdade financeira</small></span></button>
       <button type="button" class="aba" data-aba="extratos" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="aba-tx"><b>Extratos</b><small>Análise de gastos</small></span></button>
       <button type="button" class="aba" data-aba="instagram" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".6" fill="currentColor"/></svg><span class="aba-tx"><b>Instagram</b><small>Posts da marca</small></span></button>
+      <button type="button" class="aba" data-aba="linkbio" role="tab"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="aba-tx"><b>Link na bio</b><small>Acessos e cliques</small></span></button>
       </div></div>
     </nav>
 
@@ -105,6 +107,7 @@
         <div id="aba-ata" hidden></div>
         <div id="aba-curva" hidden></div>
         <div id="aba-crm" hidden></div>
+        <div id="aba-linkbio" hidden></div>
       </div>
 
       <aside style="flex-basis:300px" id="lateral">
@@ -148,7 +151,7 @@
 <div id="vhg-footer"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-<script src="assets/js/config.js?v=2"></script>
+<script src="assets/js/config.js?v=3"></script>
 <script src="assets/js/vhg.js?v=9"></script>
 <script src="assets/js/planos.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
@@ -163,6 +166,8 @@
 <script src="assets/js/curva.js?v=9"></script>
 <script src="assets/js/crm.js?v=7"></script>
 <script src="assets/js/arquivos.js?v=1"></script>
+<script src="assets/js/links-bio.js?v=1"></script>
+<script src="assets/js/link-bio-admin.js?v=1"></script>
 <script>
 (async function () {
   var esc = VHG.esc;
@@ -174,6 +179,8 @@
   document.getElementById("carregando").hidden = true;
   if (!eu || eu.papel !== "admin") { document.getElementById("negado").hidden = false; return; }
   document.getElementById("conteudo").hidden = false;
+  // Este navegador é do Vitor: não conta os acessos dele na página /links
+  try { localStorage.setItem("vhg-nao-contar", "1"); } catch (e) { }
   VHG.barraModo("admin");
   document.getElementById("ola").textContent = "Olá, " + VHG.primeiroNome(eu, s.user) + ".";
   document.getElementById("email").textContent = s.user.email;
@@ -184,14 +191,15 @@
   function erro(msg) { var e = document.getElementById("erro"); e.textContent = msg || ""; e.hidden = !msg; }
 
   /* ── Abas ─────────────────────────────────────────────── */
-  var estudioMontado = false, extratosMontado = false, ataMontada = false, propostaMontada = false, curvaMontada = false, crmMontado = false;
+  var estudioMontado = false, extratosMontado = false, ataMontada = false, propostaMontada = false, curvaMontada = false, crmMontado = false, linkBioMontado = false;
   function abrirAba(aba) {
     document.querySelectorAll("[data-aba]").forEach(function (x) { x.classList.toggle("on", x.dataset.aba === aba); });
-    ["clientes", "instagram", "crm", "extratos", "proposta", "ata", "curva"].forEach(function (a) { document.getElementById("aba-" + a).hidden = aba !== a; });
+    ["clientes", "instagram", "crm", "extratos", "proposta", "ata", "curva", "linkbio"].forEach(function (a) { document.getElementById("aba-" + a).hidden = aba !== a; });
     // O estúdio do Instagram e os extratos usam a largura toda
     document.getElementById("lateral").hidden = aba !== "clientes";
     if (aba === "instagram" && !estudioMontado) { estudioMontado = true; VHG_ESTUDIO.montar(document.getElementById("aba-instagram")); }
     if (aba === "extratos" && !extratosMontado) { extratosMontado = true; VHG_EXTRATOS.montar(document.getElementById("aba-extratos")); }
+    if (aba === "linkbio" && !linkBioMontado) { linkBioMontado = true; VHG_LINK_BIO.montar(document.getElementById("aba-linkbio"), c); }
     if (aba === "crm" && !crmMontado) { crmMontado = true; VHG_CRM.montar(document.getElementById("aba-crm"), c); }
     if (aba === "curva" && !curvaMontada) { curvaMontada = true; VHG_CURVA.montar(document.getElementById("aba-curva"), { enviar: enviarAoCliente }); }
     if (aba === "proposta" && !propostaMontada) {
@@ -225,6 +233,7 @@
   if (location.hash === "#proposta") abrirAba("proposta");
   if (location.hash === "#curva") abrirAba("curva");
   if (location.hash === "#crm") abrirAba("crm");
+  if (location.hash === "#linkbio") abrirAba("linkbio");
 
   /* ── Clientes ─────────────────────────────────────────── */
   async function carregarClientes() {
