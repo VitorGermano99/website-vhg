@@ -223,7 +223,10 @@
           if (valsLinha.length && /total|saldo|lancamentos atuais|a pagar|fatura anterior|despesas|pagamento/.test(t)) {
             resumo.push({ txt: l.txt, t: t, vals: valsLinha.map(function (x) { return valorDe(x.text); }) });
           }
-          if (R_FORA.test(t) && !/\d,\d{2}$/.test(t)) pular = true;
+          // título de seção ("Compras parceladas - próximas faturas", "Simulação..."); uma linha que começa com data
+          // é lançamento, mesmo que o texto da coluna ao lado caia nela (Itaú: "18/09 LOJA 206,80  Simulação de Compras...")
+          // Texto de um quadro ao lado (começa na metade direita da coluna) não encerra os lançamentos.
+          if (R_FORA.test(t) && !/\d,\d{2}$/.test(t) && !(dataNoInicio(w) && valsLinha.length) && w[0].x0 < col[0] + (Math.min(col[1], pg.width) - col[0]) * 0.45) pular = true;
           if (R_DENTRO.test(t)) pular = false;
           if (pular) return;
 
