@@ -21,5 +21,5 @@ window.VHG_CONFIG = {
   INSTAGRAM: "vitorhgermano",
   YOUTUBE: "vhg_planejamento_financeiro",
   // Endereço completo do perfil no LinkedIn (vazio = o botão não aparece na página /links)
-  LINKEDIN: ""
+  LINKEDIN: "https://www.linkedin.com/in/vitor-hugo-germano-418016144"
 };
