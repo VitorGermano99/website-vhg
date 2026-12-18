@@ -269,25 +269,23 @@
         : '<span class="selo" style="color:#123B47">ENVIADA ✓</span><div class="pequeno">' + VHG.dataBR(fi.enviado_em) + "</div>";
       if (fi) stFicha += '<div style="margin-top:6px"><a class="acao-tabela" href="ficha.html?id=' + fi.id + '">VER FICHA</a></div>';
       if (fi && fi.status === "enviado") stFicha += '<div style="margin-top:6px"><button type="button" class="acao-tabela" data-reabrir-ficha="' + fi.id + '">REABRIR</button></div>';
-      var status, acoes = "";
+      var status;
       if (!d) status = '<span class="selo" style="color:#6B6358">NÃO INICIADO</span>';
       else if (d.status === "andamento") status = '<span class="selo" style="color:#C08A4E">EM ANDAMENTO · ' + d.progresso + "%</span>";
       else status = '<span class="selo" style="color:#123B47">ENVIADO ✓</span><div class="pequeno">' + VHG.dataBR(d.enviado_em) + "</div>" +
         '<div class="pequeno" style="color:#123B47">Relatório disponível para o cliente</div>';
-      if (d && d.nome) acoes += '<a class="acao-tabela" href="relatorio.html?id=' + d.id + '">VER RELATÓRIO</a>';
-      if (d && d.status === "enviado") {
-        acoes += '<button type="button" class="acao-tabela" data-acao="reabrir" data-id="' + d.id + '">REABRIR</button>';
-      }
+      // Botões dentro da própria coluna DIAGNÓSTICO, como na Ficha e no Contrato (antes ficavam numa coluna sem título, escondida à direita).
+      if (d && d.nome) status += '<div style="margin-top:6px"><a class="acao-tabela" href="relatorio.html?id=' + d.id + '">VER RELATÓRIO</a></div>';
+      if (d && d.status === "enviado") status += '<div style="margin-top:6px"><button type="button" class="acao-tabela" data-acao="reabrir" data-id="' + d.id + '">REABRIR</button></div>';
       return "<tr><td><strong>" + esc(nome) + '</strong><div class="pequeno">' + esc(p.email) + "</div>" +
         '<div style="margin-top:8px"><button type="button" class="acao-tabela" data-editar-cliente="' + p.id + '" data-nome="' + esc(p.nome || "") + '" data-email="' + esc(p.email) + '">EDITAR NOME</button> <button type="button" class="acao-tabela" data-arquivos="' + p.id + '">ARQUIVOS</button></div></td>' +
         "<td>" + stFicha + "</td>" +
         "<td>" + stContrato + "</td>" +
         "<td>" + status + "</td>" +
-        '<td class="pequeno">' + VHG.dataBR([d && d.atualizado_em, fi && fi.atualizado_em].filter(Boolean).sort().pop(), true) + "</td>" +
-        '<td><div class="acoes-linha">' + acoes + "</div></td></tr>";
+        '<td class="pequeno">' + VHG.dataBR([d && d.atualizado_em, fi && fi.atualizado_em].filter(Boolean).sort().pop(), true) + "</td></tr>";
     }).join("");
     var el = document.getElementById("aba-clientes");
-    el.innerHTML = '<div class="tabela-wrap"><table class="tabela"><thead><tr><th>CLIENTE</th><th>FICHA</th><th>CONTRATO</th><th>DIAGNÓSTICO</th><th>ÚLTIMA ATUALIZAÇÃO</th><th></th></tr></thead><tbody>' + linhas + "</tbody></table></div>";
+    el.innerHTML = '<div class="tabela-wrap"><table class="tabela"><thead><tr><th>CLIENTE</th><th>FICHA</th><th>CONTRATO</th><th>DIAGNÓSTICO</th><th>ÚLTIMA ATUALIZAÇÃO</th></tr></thead><tbody>' + linhas + "</tbody></table></div>";
     el.querySelectorAll("[data-editar-cliente]").forEach(function (b) {
       b.addEventListener("click", function () {
         abrirEditor({
