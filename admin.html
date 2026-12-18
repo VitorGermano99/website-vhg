@@ -45,6 +45,29 @@
   .acoes-linha { display: flex; gap: 6px; flex-wrap: wrap; }
   .tabela select { border: 1px solid var(--linha); background: var(--branco); padding: 7px 10px; font-size: 13px; color: var(--petroleo-escuro); border-radius: 999px; }
   .tabela .pequeno { font-size: 12.5px; color: var(--texto-4); }
+  .cl-lista { display: flex; flex-direction: column; gap: 14px; }
+  .cl-card { background: var(--papel-claro, #F7F3EC); border: 1px solid rgba(18,59,71,.09); border-radius: 22px; padding: 18px 20px; }
+  .cl-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--linha-suave); }
+  .cl-quem { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cl-quem strong { font-size: 17px; font-weight: 600; color: var(--petroleo); }
+  .cl-quem span { font-size: 12.5px; color: var(--texto-4); overflow-wrap: anywhere; }
+  .cl-semnome { font-weight: 400; font-style: italic; color: var(--texto-4); font-size: 15px; }
+  .cl-gerais { display: flex; gap: 14px; }
+  .cl-etapas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 14px; }
+  .cl-etapa { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; background: rgba(18,59,71,.035); }
+  .cl-etapa-tit { font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--texto-4); }
+  .cl-status { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--petroleo); }
+  .cl-status i { width: 8px; height: 8px; border-radius: 50%; background: #2F6B4C; flex: none; }
+  .cl-status.andamento { color: #A26F35; } .cl-status.andamento i { background: #C08A4E; }
+  .cl-status.nao { color: var(--texto-4); font-weight: 500; } .cl-status.nao i { background: transparent; border: 1.5px solid #B9B0A3; }
+  .cl-detalhe { font-size: 12.5px; color: var(--texto-4); }
+  .cl-acoes { display: flex; align-items: center; gap: 14px; margin-top: 6px; flex-wrap: wrap; }
+  .cl-ver { font-size: 12.5px; font-weight: 600; color: var(--petroleo); border: 1px solid rgba(18,59,71,.22); border-radius: 999px; padding: 6px 13px; background: #fff; white-space: nowrap; }
+  .cl-ver:hover { border-color: var(--cobre); color: var(--cobre); }
+  .cl-sec { font: 500 12.5px var(--sans); color: var(--texto-4); background: none; border: none; padding: 4px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(0,0,0,.2); }
+  .cl-sec:hover { color: var(--cobre); }
+  .cl-sec[data-cancelar-contrato]:hover, .cl-sec[data-acao="reabrir"]:hover, .cl-sec[data-reabrir-ficha]:hover { color: var(--erro); }
+  @media (max-width: 760px) { .cl-card { padding: 16px; } .cl-etapas { grid-template-columns: 1fr; gap: 8px; } }
   .vazio-tab { padding: 28px 0; font-size: 14px; color: var(--texto-4); }
   .passo-a-passo { font-size: 14px; line-height: 1.75; color: rgba(242,237,228,.88); margin: 0; padding-left: 18px; }
   .passo-a-passo a { color: var(--cobre); border-bottom: 1px solid rgba(192,138,78,.5); }
@@ -256,36 +279,43 @@
       document.getElementById("aba-clientes").innerHTML = '<div class="vazio-tab">Nenhum cliente ainda. Use o passo a passo ao lado para liberar o primeiro.</div>';
       return;
     }
-    var linhas = clientes.map(function (p) {
+    // Cada cliente vira um cartão: nome e ações gerais em cima, e as 3 etapas (Ficha, Contrato, Diagnóstico) lado a lado.
+    function etapa(titulo, estado, texto, detalhe, principal, secundaria) {
+      return '<div class="cl-etapa"><div class="cl-etapa-tit">' + titulo + '</div>' +
+        '<div class="cl-status ' + estado + '"><i></i>' + texto + '</div>' +
+        (detalhe ? '<div class="cl-detalhe">' + detalhe + '</div>' : "") +
+        ((principal || secundaria) ? '<div class="cl-acoes">' + (principal || "") + (secundaria || "") + '</div>' : "") + '</div>';
+    }
+    var cartoes = clientes.map(function (p) {
       var d = porUsuario[p.id], fi = fichaDe[p.id], ct = contratoDe[p.id];
-      var stContrato = !ct ? '<span class="selo" style="color:#6B6358">NÃO ASSINADO</span>'
-        : '<span class="selo" style="color:#123B47">ASSINADO ✓</span><div class="pequeno">' + VHG.dataBR(ct.assinado_em) +
-          (VHG_PLANOS.PLANOS[ct.plano] ? " · " + VHG_PLANOS.PLANOS[ct.plano].nome.replace("Planejamento ", "") : "") + "</div>" +
-          '<div style="margin-top:6px"><a class="acao-tabela" href="contrato.html?id=' + ct.id + '">VER CONTRATO</a></div>' +
-          '<div style="margin-top:6px"><button type="button" class="acao-tabela" data-cancelar-contrato="' + ct.id + '">CANCELAR</button></div>';
-      var nome = p.nome || (fi && fi.nome) || (d && d.nome) || "—";
-      var stFicha = !fi ? '<span class="selo" style="color:#6B6358">NÃO INICIADA</span>'
-        : fi.status === "andamento" ? '<span class="selo" style="color:#C08A4E">EM ANDAMENTO · ' + fi.progresso + "%</span>"
-        : '<span class="selo" style="color:#123B47">ENVIADA ✓</span><div class="pequeno">' + VHG.dataBR(fi.enviado_em) + "</div>";
-      if (fi) stFicha += '<div style="margin-top:6px"><a class="acao-tabela" href="ficha.html?id=' + fi.id + '">VER FICHA</a></div>';
-      if (fi && fi.status === "enviado") stFicha += '<div style="margin-top:6px"><button type="button" class="acao-tabela" data-reabrir-ficha="' + fi.id + '">REABRIR</button></div>';
-      var status;
-      if (!d) status = '<span class="selo" style="color:#6B6358">NÃO INICIADO</span>';
-      else if (d.status === "andamento") status = '<span class="selo" style="color:#C08A4E">EM ANDAMENTO · ' + d.progresso + "%</span>";
-      else status = '<span class="selo" style="color:#123B47">ENVIADO ✓</span><div class="pequeno">' + VHG.dataBR(d.enviado_em) + "</div>" +
-        '<div class="pequeno" style="color:#123B47">Relatório disponível para o cliente</div>';
-      // Botões dentro da própria coluna DIAGNÓSTICO, como na Ficha e no Contrato (antes ficavam numa coluna sem título, escondida à direita).
-      if (d && d.nome) status += '<div style="margin-top:6px"><a class="acao-tabela" href="relatorio.html?id=' + d.id + '">VER RELATÓRIO</a></div>';
-      if (d && d.status === "enviado") status += '<div style="margin-top:6px"><button type="button" class="acao-tabela" data-acao="reabrir" data-id="' + d.id + '">REABRIR</button></div>';
-      return "<tr><td><strong>" + esc(nome) + '</strong><div class="pequeno">' + esc(p.email) + "</div>" +
-        '<div style="margin-top:8px"><button type="button" class="acao-tabela" data-editar-cliente="' + p.id + '" data-nome="' + esc(p.nome || "") + '" data-email="' + esc(p.email) + '">EDITAR NOME</button> <button type="button" class="acao-tabela" data-arquivos="' + p.id + '">ARQUIVOS</button></div></td>' +
-        "<td>" + stFicha + "</td>" +
-        "<td>" + stContrato + "</td>" +
-        "<td>" + status + "</td>" +
-        '<td class="pequeno">' + VHG.dataBR([d && d.atualizado_em, fi && fi.atualizado_em].filter(Boolean).sort().pop(), true) + "</td></tr>";
+      var nome = p.nome || (fi && fi.nome) || (d && d.nome) || "";
+
+      var eFicha = !fi ? etapa("Ficha", "nao", "Não iniciada")
+        : fi.status === "andamento" ? etapa("Ficha", "andamento", "Em andamento · " + fi.progresso + "%", "", '<a class="cl-ver" href="ficha.html?id=' + fi.id + '">Ver ficha</a>')
+        : etapa("Ficha", "ok", "Enviada", VHG.dataBR(fi.enviado_em), '<a class="cl-ver" href="ficha.html?id=' + fi.id + '">Ver ficha</a>',
+            '<button type="button" class="cl-sec" data-reabrir-ficha="' + fi.id + '">Reabrir</button>');
+
+      var plano = ct && VHG_PLANOS.PLANOS[ct.plano] ? " · " + VHG_PLANOS.PLANOS[ct.plano].nome.replace("Planejamento ", "") : "";
+      var eContrato = !ct ? etapa("Contrato", "nao", "Não assinado")
+        : etapa("Contrato", "ok", "Assinado", VHG.dataBR(ct.assinado_em) + plano, '<a class="cl-ver" href="contrato.html?id=' + ct.id + '">Ver contrato</a>',
+            '<button type="button" class="cl-sec" data-cancelar-contrato="' + ct.id + '">Cancelar</button>');
+
+      var verRel = d && d.nome ? '<a class="cl-ver" href="relatorio.html?id=' + d.id + '">Ver relatório</a>' : "";
+      var eDiag = !d ? etapa("Diagnóstico", "nao", "Não iniciado")
+        : d.status === "andamento" ? etapa("Diagnóstico", "andamento", "Em andamento · " + d.progresso + "%", "", verRel)
+        : etapa("Diagnóstico", "ok", "Enviado", VHG.dataBR(d.enviado_em) + " · relatório liberado ao cliente", verRel,
+            '<button type="button" class="cl-sec" data-acao="reabrir" data-id="' + d.id + '">Reabrir</button>');
+
+      var ult = [d && d.atualizado_em, fi && fi.atualizado_em].filter(Boolean).sort().pop();
+      return '<article class="cl-card"><header class="cl-topo"><div class="cl-quem">' +
+        '<strong>' + (nome ? esc(nome) : '<span class="cl-semnome">Sem nome</span>') + '</strong>' +
+        '<span>' + esc(p.email) + (ult ? ' · atualizado em ' + VHG.dataBR(ult, true) : "") + '</span></div>' +
+        '<div class="cl-gerais"><button type="button" class="cl-sec" data-editar-cliente="' + p.id + '" data-nome="' + esc(p.nome || "") + '" data-email="' + esc(p.email) + '">Editar nome</button>' +
+        '<button type="button" class="cl-sec" data-arquivos="' + p.id + '">Arquivos</button></div></header>' +
+        '<div class="cl-etapas">' + eFicha + eContrato + eDiag + '</div></article>';
     }).join("");
     var el = document.getElementById("aba-clientes");
-    el.innerHTML = '<div class="tabela-wrap"><table class="tabela"><thead><tr><th>CLIENTE</th><th>FICHA</th><th>CONTRATO</th><th>DIAGNÓSTICO</th><th>ÚLTIMA ATUALIZAÇÃO</th></tr></thead><tbody>' + linhas + "</tbody></table></div>";
+    el.innerHTML = '<div class="cl-lista">' + cartoes + '</div>';
     el.querySelectorAll("[data-editar-cliente]").forEach(function (b) {
       b.addEventListener("click", function () {
         abrirEditor({
