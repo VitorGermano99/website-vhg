@@ -15,6 +15,8 @@
   "use strict";
 
   var MESES = { JAN: 1, FEV: 2, MAR: 3, ABR: 4, MAI: 5, JUN: 6, JUL: 7, AGO: 8, SET: 9, OUT: 10, NOV: 11, DEZ: 12 };
+  var MES_LONGO = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+  var R_DIA_LONGO = /^(\d{1,2}) de (janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro) de (\d{4})\b/;
   var R_DATA = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?$/;
   var R_VAL = /^[-−–]?(?:R\$)?[-−–]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}[-−–]?[CD]?$/;
   var R_PARC = /(?:^|\s|[A-Za-z*])\(?(\d{1,2})\s?\/\s?(\d{1,2})\)?$/;
@@ -214,6 +216,7 @@
     var ref = dataReferencia(todoTexto);
     var trans = [], resumo = [];
     var ultimaData = null;
+    var porDia = false; // extrato com o dia por extenso num título ("17 de Novembro de 2026  Saldo do dia: ...", Inter)
     var grupo = 0; // extrato agrupado por dia ("Total de entradas" / "Total de saídas"): +1 ou -1 para os lançamentos que seguem
 
     paginas.forEach(function (pg, pi) {
@@ -240,6 +243,8 @@
             var ig = dataNoInicio(w), restoG = ig ? w.slice(ig.i + ig.d.n) : w;
             var mg = /^total de (entradas|saidas)\b/.exec(norm(restoG.map(function (x) { return x.text; }).join(" ")));
             if (mg) { grupo = mg[1] === "entradas" ? 1 : -1; if (ig) ultimaData = ig.d; return; }
+            var dl = R_DIA_LONGO.exec(t);
+            if (dl) { ultimaData = { n: 0, d: +dl[1], m: MES_LONGO[dl[2]], a: +dl[3] }; porDia = true; return; }
           }
 
           var iv = -1;
@@ -255,7 +260,7 @@
           if (ini && ini.i + ini.d.n <= ivDesc) {
             data = ini.d; ultimaData = data;
             corpo = w.slice(ini.i + ini.d.n, ivDesc);
-          } else if ((cab || grupo) && ultimaData && !ini) {
+          } else if ((cab || grupo || porDia) && ultimaData && !ini) {
             data = ultimaData; // extratos que só escrevem a data no primeiro lançamento do dia
             corpo = w.slice(0, ivDesc);
           } else return;
@@ -276,6 +281,8 @@
           var desc = corpo.filter(function (x) {
             return x.text !== "R$" && x.text !== "US$" && !/^•+$/.test(x.text) && !/^\d{4}$/.test(x.text) && !/^\d{6,}$/.test(x.text);
           }).map(function (x) { return x.text; }).join(" ").replace(/\s+/g, " ").trim();
+          // Pix do Inter: 'Pix enviado: "Cp :90400888-Nome"' → 'Pix enviado: Nome'
+          if (/"?cp\s?:\s?\d/i.test(desc)) desc = desc.replace(/"?\s*cp\s?:\s?\d[\d-]*\s*/i, "").replace(/"/g, "").replace(/\s+/g, " ").trim();
           if (R_RESUMO.test(norm(desc))) {
             if (/saldo anterior|saldo inicial/.test(norm(desc))) resumo.push({ txt: l.txt, t: "saldo anterior", vals: [valorDe(w[iv].text)] });
             // "Saldo diário" / "Saldo do dia" numa linha própria: é o saldo depois do último lançamento
@@ -311,7 +318,11 @@
             if (marca === "D") valor = -Math.abs(valor);
             if (marca === "C") valor = Math.abs(valor);
             var resto2 = w.slice(iv + 1).filter(function (x) { return ehValor(x.text); });
-            if (resto2.length) saldoApos = valorDe(resto2[resto2.length - 1].text);
+            if (resto2.length) {
+              var ws2 = resto2[resto2.length - 1], antes = w[w.indexOf(ws2) - 1];
+              saldoApos = valorDe(ws2.text);
+              if (antes && antes !== vw && SINAIS[antes.text]) saldoApos = -Math.abs(saldoApos); // "-R$ 2.242,40"
+            }
           }
 
           var parcela = null, m = R_PARC.exec(desc);
